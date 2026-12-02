@@ -3,6 +3,7 @@ pipeline {
     agent { label 'f2-isolated-lab' }
     options {
         disableConcurrentBuilds()
+        disableRestartFromStage()
         skipDefaultCheckout()
     }
     stages {
@@ -38,7 +39,7 @@ pipeline {
                             )
                         }
                     } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException interrupted) {
-                        withEnv(['F2_INPUT_DECISION=interrupted']) {
+                        withEnv(['F2_INPUT_DECISION=interrupted', 'F2_INPUT_ACTOR=']) {
                             def auditStatus = sh(
                                 script: 'python3 -m tools.final.approval finish',
                                 returnStatus: true

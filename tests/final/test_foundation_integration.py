@@ -183,8 +183,10 @@ def test_combined_approval_lost_ack_prevents_repeat_and_finalization(integrated,
         lab.finalize(context, ci_events, receipt)
 
 
-@pytest.mark.parametrize(("scenario", "exit_code"), [("normal", 0), ("recorder-unstable", 2)])
-def test_combined_cli_matches_jenkins_lab_arguments(tmp_path, scenario, exit_code):
+@pytest.mark.parametrize("scenario", [
+    "normal", "recorder-unstable", "replay", "drift", "digest-drift", "release-drift",
+])
+def test_combined_cli_matches_jenkins_lab_arguments(tmp_path, scenario):
     commit = json.loads(RAW)["after"]
     key = lab.Push(DELIVERY, lab.REPOSITORY, lab.REF, commit).key
     env = {**os.environ, "DELIVERY_ID": DELIVERY, "COMMIT_SHA": commit, "EVENT_KEY": key,
@@ -203,8 +205,22 @@ def test_combined_cli_matches_jenkins_lab_arguments(tmp_path, scenario, exit_cod
     env["EVENT_KEY"] = key
     cli("foundation_lab", "prepare", "--state", state)
     cli("approval", "open", "--db", state / "approval.sqlite", "--context", state / "context.json")
+    drift_reasons = {"drift": "TARGET_STATE_DRIFT", "digest-drift": "DIGEST_DRIFT",
+                     "release-drift": "RELEASE_ID_MISMATCH"}
+    if scenario in drift_reasons:
+        cli("foundation_lab", "drift", "--state", state)
     cli("approval", "finish", "--db", state / "approval.sqlite", "--context", state / "context.json",
-        "--sink", state / "mock-sink.jsonl")
+        "--sink", state / "mock-sink.jsonl", status=int(scenario in drift_reasons))
+    audit = approval.ApprovalStore(state / "approval.sqlite")
+    if scenario in drift_reasons:
+        assert audit.receipts()[-1]["reason"] == drift_reasons[scenario]
+        assert not (state / "mock-sink.jsonl").exists()
+        return
+    exit_code = 2 if scenario == "recorder-unstable" else 0
     cli("foundation_lab", "finalize", "--state", state, status=exit_code)
     report = evidence.read_json(state / "replay.json")
     assert report["result"] == ("PASS" if exit_code == 0 else "FAIL")
+    if scenario == "replay":
+        cli("foundation_lab", "check-replay", "--state", state)
+        assert audit.receipts()[-1]["reason"] == "REPLAY"
+        assert len((state / "mock-sink.jsonl").read_text().splitlines()) == 1

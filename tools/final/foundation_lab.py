@@ -15,6 +15,7 @@ from tools.final.webhook_queue import Push
 REPOSITORY = "namle1602/devops-project"
 REF = "refs/heads/main"
 IMAGE_REPOSITORY = "registry.invalid/foundation-lab/app"
+DRIFT_SCENARIOS = ("drift", "digest-drift", "release-drift")
 
 
 def correlated_push(delivery, commit, key):
@@ -155,15 +156,29 @@ def write_json(path, value):
         output.write("\n")
 
 
+def check_replay(state):
+    store = approval.ApprovalStore(state / "approval.sqlite")
+    [receipt] = [item for item in store.receipts() if item["state"] == "DISPATCHED"]
+    sink = state / "mock-sink.jsonl"
+    before = sink.read_bytes()
+    context = evidence.read_json(state / "context.json")
+    policy = evidence.read_json(Path("lab/jenkins/approval-policy.example.json"))
+    replay = approval.ApprovalGate(store).finish(
+        context, context["descriptor"]["cd"], policy, receipt["actor"], "approve", approval.mock_sink(sink),
+    )
+    if replay["reason"] != "REPLAY" or replay["sink_attempted"] or sink.read_bytes() != before:
+        raise ValueError("Approval replay reached the mock writer")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "drift", "finalize"))
+    parser.add_argument("command", choices=("prepare", "drift", "finalize", "check-replay"))
     parser.add_argument("--state", type=Path, required=True)
     args = parser.parse_args()
     state = args.state
     scenario = os.environ.get("LAB_SCENARIO", "normal")
     try:
-        if scenario not in ("normal", "smoke-fail", "drift", "recorder-unstable"):
+        if scenario not in ("normal", "smoke-fail", "recorder-unstable", "replay", *DRIFT_SCENARIOS):
             raise ValueError("Unknown lab scenario")
         if args.command == "prepare":
             push = correlated_push(os.environ["DELIVERY_ID"], os.environ["COMMIT_SHA"], os.environ["EVENT_KEY"])
@@ -174,12 +189,22 @@ def main():
             write_json(state / "ci-events.json", ci_events)
             write_json(state / "context.json", context)
         elif args.command == "drift":
-            context = evidence.read_json(state / "context.json")
-            context["target_state"]["resource_version"] = "2"
-            # Only the explicit drift scenario changes its own synthetic fixture.
-            if scenario != "drift":
+            if scenario not in DRIFT_SCENARIOS:
                 raise ValueError("Drift is restricted to the lab drift scenario")
+            context = evidence.read_json(state / "context.json")
+            if scenario == "digest-drift":
+                context["descriptor"]["artifact"]["digest"] = "sha256:" + "f" * 64
+            elif scenario == "release-drift":
+                production = next(target for target in context["descriptor"]["targets"]
+                                  if target["environment"] == "production")
+                production["release_id"] += "-drift"
+            else:
+                context["target_state"]["resource_version"] = "2"
             (state / "context.json").write_text(json.dumps(context), encoding="utf-8")
+        elif args.command == "check-replay":
+            if scenario != "replay":
+                raise ValueError("Replay check is restricted to the lab replay scenario")
+            check_replay(state)
         else:
             context = evidence.read_json(state / "context.json")
             receipts = approval.ApprovalStore(state / "approval.sqlite").receipts()
