@@ -1,0 +1,71 @@
+// F2 demonstrator. The sink records local simulation receipts.
+pipeline {
+    agent { label 'f2-isolated-lab' }
+    options {
+        disableConcurrentBuilds()
+        skipDefaultCheckout()
+    }
+    stages {
+        stage('Prepare lab evidence') {
+            steps {
+                checkout scm
+                sh 'python3 -m tools.final.approval fixture'
+            }
+        }
+        stage('Manual Production Approval simulation') {
+            steps {
+                script {
+                    def submitters = sh(
+                        script: 'python3 -m tools.final.approval submitters',
+                        returnStdout: true
+                    ).trim()
+                    def request = sh(
+                        script: 'python3 -m tools.final.approval open',
+                        returnStdout: true
+                    ).trim()
+                    def response
+                    try {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            response = input(
+                                id: 'f2-approval-' + env.BUILD_NUMBER,
+                                message: 'Review the simulated promotion\n' + request,
+                                submitter: submitters,
+                                submitterParameter: 'APPROVER',
+                                parameters: [
+                                    choice(name: 'DECISION', choices: ['reject', 'approve'],
+                                           description: 'Decision for the mock sink')
+                                ]
+                            )
+                        }
+                    } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException interrupted) {
+                        withEnv(['F2_INPUT_DECISION=interrupted']) {
+                            def auditStatus = sh(
+                                script: 'python3 -m tools.final.approval finish',
+                                returnStatus: true
+                            )
+                            echo 'F2 interruption recorder exit: ' + auditStatus
+                        }
+                        throw interrupted
+                    }
+                    withEnv(['F2_INPUT_ACTOR=' + response['APPROVER'],
+                             'F2_INPUT_DECISION=' + response['DECISION']]) {
+                        // The adapter re-reads the context and current policy before dispatch.
+                        sh 'python3 -m tools.final.approval finish'
+                    }
+                }
+            }
+        }
+    }
+    post {
+        always {
+            sh '''
+                directory="logs/f2-state/$BUILD_NUMBER"
+                if [ -f "$directory/approval.sqlite" ]; then
+                    python3 -m tools.final.approval audit > "$directory/audit.json"
+                fi
+            '''
+            archiveArtifacts artifacts: 'logs/f2-state/' + env.BUILD_NUMBER + '/audit.json,logs/f2-state/' +
+                                         env.BUILD_NUMBER + '/mock-sink.jsonl', allowEmptyArchive: true
+        }
+    }
+}
