@@ -1,0 +1,57 @@
+--- a/app/Jenkinsfile
++++ b/app/Jenkinsfile
+@@ -15,0 +16,5 @@
++        stage('Prepare CI evidence') {
++            steps {
++                sh 'mkdir -p logs/i2-ci && mkdir "logs/i2-ci/$BUILD_NUMBER"'
++            }
++        }
+@@ -20,0 +26 @@
++                sh 'git rev-parse HEAD > "logs/i2-ci/$BUILD_NUMBER/commit.txt"'
+@@ -32 +38 @@
+-                        python3 -m pytest tests/test_app.py -v
++                        python3 -m pytest tests/test_app.py -v --junitxml="../logs/i2-ci/$BUILD_NUMBER/pytest.xml"
+@@ -160 +166 @@
+-                    'podman --cgroup-manager=cgroupfs push "$FULL_IMAGE"'
++                    'podman --cgroup-manager=cgroupfs push --digestfile="logs/i2-ci/$BUILD_NUMBER/publisher-digest.txt" "$FULL_IMAGE"'
+@@ -173,0 +180 @@
++                archiveArtifacts artifacts: "logs/i2-ci/${env.BUILD_NUMBER}/commit.txt,logs/i2-ci/${env.BUILD_NUMBER}/publisher-digest.txt,logs/i2-ci/${env.BUILD_NUMBER}/pytest.xml"
+@@ -190,0 +198 @@
++            archiveArtifacts artifacts: "logs/i2-ci/${env.BUILD_NUMBER}/*", allowEmptyArchive: true
+--- a/k8s/Jenkinsfile
++++ b/k8s/Jenkinsfile
+@@ -27,0 +28,6 @@
++
++        stage('Prepare CD evidence') {
++            steps {
++                sh 'mkdir -p logs/i2-cd && mkdir "logs/i2-cd/$BUILD_NUMBER"'
++            }
++        }
+@@ -569,0 +576 @@
++                printf '%s\n' SUCCESS > "logs/i2-cd/$BUILD_NUMBER/release-status.txt"
+@@ -592 +599,9 @@
+-                        python3 k8s/scripts/record_release.py
++                        recorder_result="logs/i2-cd/$BUILD_NUMBER/recorder-status.txt"
++                        printf '%s\n' UNKNOWN > "$recorder_result"
++                        if python3 k8s/scripts/record_release.py; then
++                            printf '%s\n' SUCCESS > "$recorder_result"
++                        else
++                            rc=$?
++                            printf '%s\n' FAILURE > "$recorder_result"
++                            exit "$rc"
++                        fi
+@@ -762,0 +778,14 @@
++        always {
++            script {
++                withEnv(["I2_JENKINS_STATUS=" + currentBuild.currentResult]) {
++                    sh '''
++                        state="logs/i2-cd/$BUILD_NUMBER"
++                        mkdir -p "$state"
++                        printf '%s\n' "$I2_JENKINS_STATUS" > "$state/jenkins-status.txt"
++                        test -f "$state/release-status.txt" || printf '%s\n' UNKNOWN > "$state/release-status.txt"
++                        test -f "$state/recorder-status.txt" || printf '%s\n' UNKNOWN > "$state/recorder-status.txt"
++                    '''
++                }
++                archiveArtifacts artifacts: "logs/i2-cd/${env.BUILD_NUMBER}/*.txt"
++            }
++        }
