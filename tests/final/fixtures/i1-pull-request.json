@@ -1,0 +1,20 @@
+{
+  "action": "opened",
+  "number": 999,
+  "repository": {"full_name": "namle1602/devops-project"},
+  "pull_request": {
+    "number": 999,
+    "state": "open",
+    "draft": false,
+    "head": {
+      "ref": "fixture/i1",
+      "sha": "971eb85bf10112e536a99b6661fa373123347be6",
+      "repo": {"full_name": "namle1602/devops-project"}
+    },
+    "base": {
+      "ref": "main",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "repo": {"full_name": "namle1602/devops-project"}
+    }
+  }
+}

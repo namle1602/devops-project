@@ -6,7 +6,7 @@ from contextlib import closing
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from tools.final.webhook_queue import WebhookConfig, WebhookQueue
+from tools.final.webhook_queue import PullRequest, WebhookConfig, WebhookQueue
 from tools.final.webhook_receiver import CONFIG, DATABASE
 
 
@@ -21,6 +21,19 @@ class BuildReceipt:
     commit: str
     job: str
     mock_build: str
+    pull_request: dict | None = None
+
+    def fields(self):
+        data = asdict(self)
+        if self.pull_request is None:
+            del data["pull_request"]
+        return data
+
+
+def pr_receipt(event):
+    if isinstance(event, PullRequest):
+        return {**event.metadata(), "repository": event.repository, "base_ref": event.ref}
+    return None
 
 
 class MockSink:
@@ -34,12 +47,13 @@ class MockSink:
             )
 
     def __call__(self, claim):
-        receipt = BuildReceipt(claim.key, claim.push.delivery_id, claim.push.commit, claim.job,
-                               "mock-" + claim.key.removeprefix("sha256:"))
+        event = claim.event
+        receipt = BuildReceipt(claim.key, event.delivery_id, event.commit, claim.job,
+                               "mock-" + claim.key.removeprefix("sha256:"), pr_receipt(event))
         with closing(sqlite3.connect(self.path)) as connection, connection:
             connection.execute(
                 "INSERT INTO builds VALUES (?, ?) ON CONFLICT(key) DO NOTHING",
-                (claim.key, json.dumps(asdict(receipt))),
+                (claim.key, json.dumps(receipt.fields())),
             )
             row = connection.execute(
                 "SELECT receipt FROM builds WHERE key = ?", (claim.key,),
@@ -51,9 +65,10 @@ def valid_ack(claim, receipt):
     return (
         isinstance(receipt, BuildReceipt)
         and receipt.key == claim.key
-        and receipt.delivery_id == claim.push.delivery_id
-        and receipt.commit == claim.push.commit
+        and receipt.delivery_id == claim.event.delivery_id
+        and receipt.commit == claim.event.commit
         and receipt.job == claim.job
+        and receipt.pull_request == pr_receipt(claim.event)
         and isinstance(receipt.mock_build, str)
         and receipt.mock_build.startswith("mock-")
         and len(receipt.mock_build) > len("mock-")
@@ -64,9 +79,10 @@ def consume_once(queue, config, sink):
     claim = queue.claim()
     if claim is None:
         return {"state": "IDLE"}
-    details = {"key": claim.key, "delivery_id": claim.push.delivery_id,
-               "commit": claim.push.commit, "job": claim.job, "attempt": claim.attempt}
-    if (claim.push.repository, claim.push.ref, claim.job) != (config.repository, config.ref, config.mock_job):
+    event = claim.event
+    details = {"key": claim.key, "delivery_id": event.delivery_id,
+               "commit": event.commit, "job": claim.job, "attempt": claim.attempt}
+    if event.key != claim.key or config.job_for(event) != claim.job:
         queue.settle(claim, "FAILED", "MAPPING_CHANGED")
         return {**details, "state": "FAILED", "reason": "MAPPING_CHANGED"}
 
@@ -84,7 +100,7 @@ def consume_once(queue, config, sink):
         state, action = "ACK_UNKNOWN", "SINK_ERROR"
     else:
         if valid_ack(claim, ack):
-            state, action, receipt = "DISPATCHED", "MOCK_ACK", asdict(ack)
+            state, action, receipt = "DISPATCHED", "MOCK_ACK", ack.fields()
         else:
             state, action = "ACK_UNKNOWN", "INVALID_ACK"
 

@@ -11,13 +11,14 @@ from pathlib import Path
 from uuid import UUID
 
 from tools.final.release_evidence import reject_non_json_number, unique_object
-from tools.final.webhook_queue import DeliveryConflict, Push, WebhookConfig, WebhookQueue
+from tools.final.webhook_queue import DeliveryConflict, PullRequest, Push, WebhookConfig, WebhookQueue
 
 
 ROUTE = "/webhook/github"
 CONFIG = Path("lab/webhook/config.example.yaml")
 DATABASE = Path("logs/f3/queue.sqlite")
 CONTROL_FIELDS = {"job", "job_name", "target_job", "endpoint", "jenkins_url", "command"}
+PR_ACTIONS = ("opened", "reopened", "synchronize", "ready_for_review", "edited")
 
 
 class Rejected(ValueError):
@@ -25,6 +26,44 @@ class Rejected(ValueError):
         super().__init__(code)
         self.status = status
         self.code = code
+
+
+def valid_commit(sha):
+    return isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) and sha != "0" * 40
+
+
+def named_repository(repository, name):
+    return isinstance(repository, dict) and repository.get("full_name") == name
+
+
+def parse_pull_request(data, config, delivery):
+    action = data.get("action")
+    if action not in PR_ACTIONS:
+        raise Rejected(422, "PR_ACTION_NOT_ALLOWED")
+    number, pr = data.get("number"), data.get("pull_request")
+    if (type(number) is not int or not 0 < number <= (1 << 63) - 1
+            or not isinstance(pr, dict) or type(pr.get("number")) is not int or pr["number"] != number):
+        raise Rejected(400, "PR_IDENTITY_INVALID")
+    if pr.get("state") != "open" or pr.get("draft") is not False:
+        raise Rejected(422, "PR_NOT_ELIGIBLE")
+    base, head = pr.get("base"), pr.get("head")
+    if not isinstance(base, dict) or not isinstance(head, dict):
+        raise Rejected(400, "PR_IDENTITY_INVALID")
+    if not all(named_repository(side.get("repo"), config.repository) for side in (base, head)):
+        raise Rejected(422, "PR_REPOSITORY_NOT_ALLOWED")
+    branch = base.get("ref")
+    if not isinstance(branch, str) or f"refs/heads/{branch}" != config.ref:
+        raise Rejected(422, "REF_NOT_ALLOWED")
+    if action == "edited":
+        changes = data.get("changes")
+        previous_base = changes.get("base") if isinstance(changes, dict) else None
+        previous_ref = previous_base.get("ref") if isinstance(previous_base, dict) else None
+        previous_branch = previous_ref.get("from") if isinstance(previous_ref, dict) else None
+        if not isinstance(previous_branch, str) or not previous_branch or previous_branch == branch:
+            raise Rejected(422, "PR_ACTION_NOT_ALLOWED")
+    if not all(valid_commit(side.get("sha")) for side in (head, base)):
+        raise Rejected(422, "COMMIT_NOT_ALLOWED")
+    return PullRequest(delivery, config.repository, config.ref, head["sha"], number, base["sha"], action)
 
 
 def receive(queue, config, secret, raw, *, signature, event_type, delivery):
@@ -35,7 +74,7 @@ def receive(queue, config, secret, raw, *, signature, event_type, delivery):
     expected = "sha256=" + hmac.new(secret, raw, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, signature):
         raise Rejected(401, "SIGNATURE_INVALID")
-    if event_type != "push":
+    if event_type != "push" and not (event_type == "pull_request" and config.pr_mock_job):
         raise Rejected(422, "EVENT_NOT_ALLOWED")
     try:
         identifier = str(UUID(delivery))
@@ -52,23 +91,29 @@ def receive(queue, config, secret, raw, *, signature, event_type, delivery):
         raise Rejected(400, "PAYLOAD_INVALID")
     if data.keys() & CONTROL_FIELDS:
         raise Rejected(422, "DISPATCH_OVERRIDE")
-    repository = data.get("repository")
-    if not isinstance(repository, dict) or repository.get("full_name") != config.repository:
+    if not named_repository(data.get("repository"), config.repository):
         raise Rejected(422, "REPOSITORY_NOT_ALLOWED")
-    if data.get("ref") != config.ref:
-        raise Rejected(422, "REF_NOT_ALLOWED")
-    commit = data.get("after")
-    if (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
-            or commit == "0" * 40 or data.get("deleted", False) is not False):
-        raise Rejected(422, "COMMIT_NOT_ALLOWED")
-    push = Push(identifier, config.repository, config.ref, commit)
+    if event_type == "pull_request":
+        event = parse_pull_request(data, config, identifier)
+    else:
+        if "pull_request" in data:
+            raise Rejected(422, "EVENT_NOT_ALLOWED")
+        if data.get("ref") != config.ref:
+            raise Rejected(422, "REF_NOT_ALLOWED")
+        commit = data.get("after")
+        if not valid_commit(commit) or data.get("deleted", False) is not False:
+            raise Rejected(422, "COMMIT_NOT_ALLOWED")
+        event = Push(identifier, config.repository, config.ref, commit)
+    job = config.job_for(event)
+    if job is None:
+        raise Rejected(422, "EVENT_NOT_ALLOWED")
     try:
-        action = queue.enqueue(push, hashlib.sha256(raw).hexdigest(), config.mock_job)
+        action = queue.enqueue(event, hashlib.sha256(raw).hexdigest(), job)
     except DeliveryConflict:
         raise Rejected(409, "DELIVERY_CONFLICT") from None
     except sqlite3.Error:
         raise Rejected(503, "QUEUE_UNAVAILABLE") from None
-    return {"result": action, "delivery_id": identifier, "key": push.key}
+    return {"result": action, "delivery_id": identifier, "key": event.key}
 
 
 def make_handler(queue, config, secret):

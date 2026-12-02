@@ -1,0 +1,7 @@
+repository: namle1602/devops-project
+ref: refs/heads/main
+mock_job: Foundation-Lab/foundation-integration-lab
+pr_mock_job: Foundation-Lab/foundation-webhook-lab
+max_body_bytes: 65536
+max_attempts: 3
+retry_delay_seconds: 5
