@@ -1,0 +1,128 @@
+// I1-only. The approved action appends a local simulation receipt.
+pipeline {
+    agent { label 'foundation-isolated-lab' }
+
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        disableRestartFromStage()
+    }
+
+    parameters {
+        string(name: 'DELIVERY_ID', defaultValue: '', description: 'Lab delivery UUID')
+        string(name: 'COMMIT_SHA', defaultValue: '', description: 'Source SHA observed by the relay')
+        string(name: 'EVENT_KEY', defaultValue: '', description: 'Relay key for repository/ref/SHA')
+        choice(name: 'LAB_SCENARIO', choices: ['normal', 'smoke-fail', 'drift', 'recorder-unstable'],
+               description: 'Synthetic scenario, chosen by the lab operator')
+    }
+
+    stages {
+        stage('Synthetic CI, registry and Staging smoke evidence') {
+            steps {
+                deleteDir()
+                checkout scm
+                sh '''
+                    set -eu
+                    state="logs/foundation/$BUILD_NUMBER"
+                    git rev-parse HEAD
+                    python3 -m tools.final.foundation_lab prepare --state "$state"
+                '''
+                script {
+                    env.LAB_REQUEST = sh(
+                        script: '''
+                            state="logs/foundation/$BUILD_NUMBER"
+                            python3 -m tools.final.approval open --db "$state/approval.sqlite" --context "$state/context.json"
+                        ''',
+                        returnStdout: true
+                    ).trim()
+                }
+            }
+        }
+        stage('Approve simulated Production promotion') {
+            steps {
+                script {
+                    def submitters = sh(
+                        script: 'python3 -m tools.final.approval submitters',
+                        returnStdout: true
+                    ).trim()
+                    def response
+                    try {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            response = input(
+                                id: 'foundation-approval-' + env.BUILD_NUMBER,
+                                message: 'Review synthetic release binding\n' + env.LAB_REQUEST,
+                                submitter: submitters,
+                                submitterParameter: 'APPROVER',
+                                parameters: [choice(name: 'DECISION', choices: ['reject', 'approve'])]
+                            )
+                        }
+                    } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException interrupted) {
+                        withEnv(['F2_INPUT_DECISION=interrupted', 'F2_INPUT_ACTOR=']) {
+                            int status = sh(
+                                script: '''
+                                    state="logs/foundation/$BUILD_NUMBER"
+                                    python3 -m tools.final.approval finish --db "$state/approval.sqlite" \
+                                        --context "$state/context.json" --sink "$state/mock-sink.jsonl"
+                                ''',
+                                returnStatus: true
+                            )
+                            echo "Lab interruption recorder exit: $status"
+                        }
+                        throw interrupted
+                    }
+                    withEnv(['F2_INPUT_ACTOR=' + response['APPROVER'],
+                             'F2_INPUT_DECISION=' + response['DECISION']]) {
+                        sh '''
+                            set -eu
+                            state="logs/foundation/$BUILD_NUMBER"
+                            if [ "$LAB_SCENARIO" = drift ]; then
+                                python3 -m tools.final.foundation_lab drift --state "$state"
+                            fi
+                            python3 -m tools.final.approval finish --db "$state/approval.sqlite" \
+                                --context "$state/context.json" --sink "$state/mock-sink.jsonl"
+                        '''
+                    }
+                }
+            }
+        }
+        stage('Synthetic Production release and recorder') {
+            steps {
+                script {
+                    int status = sh(
+                        script: '''
+                            python3 -m tools.final.foundation_lab finalize --state "logs/foundation/$BUILD_NUMBER"
+                        ''',
+                        returnStatus: true
+                    )
+                    if (params.LAB_SCENARIO == 'recorder-unstable' && status == 2) {
+                        catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                            error('Synthetic recorder failed. See replay.json.')
+                        }
+                    } else if (status != 0) {
+                        error('Lab release replay failed.')
+                    }
+                }
+            }
+        }
+    }
+    post {
+        always {
+            script {
+                int status = sh(
+                    script: '''
+                        state="logs/foundation/$BUILD_NUMBER"
+                        if [ -f "$state/approval.sqlite" ]; then
+                            python3 -m tools.final.approval audit --db "$state/approval.sqlite" > "$state/audit.json"
+                        fi
+                    ''',
+                    returnStatus: true
+                )
+                archiveArtifacts artifacts: 'logs/foundation/' + env.BUILD_NUMBER + '/*.json,logs/foundation/' +
+                                             env.BUILD_NUMBER + '/mock-sink.jsonl', allowEmptyArchive: true
+                if (status != 0) {
+                    error('Lab approval audit export failed.')
+                }
+            }
+        }
+    }
+}
