@@ -125,6 +125,10 @@ def validate_production():
     ):
         raise RuntimeError("Invalid production Git SHA")
 
+    expected_commit = os.environ.get("CI_COMMIT")
+    if expected_commit and commit != expected_commit:
+        raise RuntimeError("Production API commit differs from approved release")
+
     return commit
 
 
@@ -139,6 +143,12 @@ def record_release(commit):
         "cd_build": CD_BUILD,
         "release_id": RELEASE_ID,
     }
+
+    if os.environ.get("CI_COMMIT"):
+        if commit != os.environ["CI_COMMIT"] or IMAGE != f"{os.environ['IMAGE_REPO']}@{os.environ['IMAGE_DIGEST']}":
+            raise RuntimeError("Recorder identity differs from approved release")
+        release.update(ci_job="CI/devops-ci-pipeline", ci_build=int(VERSION),
+                       image_digest=os.environ["IMAGE_DIGEST"])
 
     for attempt in range(3):
         cm = json.loads(
