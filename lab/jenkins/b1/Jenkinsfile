@@ -1,0 +1,131 @@
+// Batch 1 uses the Main CD evidence/approval/writer code against dedicated lab namespaces.
+pipeline {
+    agent { label 'foundation-b1-isolated' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        disableRestartFromStage()
+    }
+    parameters {
+        choice(name: 'CASE', choices: ['normal', 'drift'], description: 'Negative drift modifies local evidence only')
+    }
+    environment {
+        STAGING_NS = 'foundation-b1-staging'
+        PRODUCTION_NS = 'foundation-b1-target'
+        IMAGE_TAG = '36'
+        CI_COMMIT = '971eb85bf10112e536a99b6661fa373123347be6'
+        IMAGE_DIGEST = 'sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a'
+        IMAGE_MEDIA_TYPE = 'application/vnd.oci.image.manifest.v1+json'
+        DEPLOY_IMAGE = 'ghcr.io/namle1602/devops-flask-app@sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a'
+    }
+    stages {
+        stage('Validate Staging digest') {
+            steps {
+                deleteDir()
+                checkout scm
+                script {
+                    env.STAGING_RELEASE_ID = 'b1-fixture-foundation-b1-staging'
+                    env.PRODUCTION_RELEASE_ID = 'b1-lab-' + env.BUILD_NUMBER
+                }
+                withCredentials([file(credentialsId: 'foundation-b1-staging-reader', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        set -eu
+                        test "$(kubectl auth can-i patch deployment/flask-deployment -n devops-project || true)" = no
+                        test "$(kubectl auth can-i create pods/exec -n devops-project || true)" = no
+                        mkdir -p logs/foundation-live
+                        python3 -m tools.final.live_release descriptor
+                        python3 -m tools.final.live_release staging
+                    '''
+                }
+            }
+        }
+        stage('Manual approval') {
+            steps {
+                script {
+                    def submitters = sh(script: 'python3 -m tools.final.live_release submitters',
+                                        returnStdout: true).trim()
+                    def summary
+                    withCredentials([file(credentialsId: 'foundation-b1-target-reader', variable: 'KUBECONFIG')]) {
+                        summary = sh(script: 'python3 -m tools.final.live_release open',
+                                     returnStdout: true).trim()
+                    }
+                    def response
+                    try {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            response = input(
+                                id: 'b1-lab-' + env.BUILD_NUMBER,
+                                message: 'Approve Batch 1 test target ' + summary,
+                                submitter: submitters, submitterParameter: 'APPROVER',
+                                parameters: [choice(name: 'DECISION', choices: ['reject', 'approve'])]
+                            )
+                        }
+                    } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException interrupted) {
+                        withEnv(['FOUNDATION_DECISION=interrupted']) {
+                            sh(script: 'python3 -m tools.final.live_release decide', returnStatus: true)
+                        }
+                        throw interrupted
+                    }
+                    withEnv(['FOUNDATION_ACTOR=' + response['APPROVER'],
+                             'FOUNDATION_DECISION=' + response['DECISION']]) {
+                        if (response['DECISION'] != 'approve') {
+                            sh 'python3 -m tools.final.live_release decide'
+                        }
+                        try {
+                            withCredentials([file(credentialsId: 'foundation-b1-staging-reader', variable: 'KUBECONFIG')]) {
+                                withEnv(['FOUNDATION_STAGING_FILE=staging-final.json']) {
+                                    sh 'python3 -m tools.final.live_release staging'
+                                }
+                            }
+                            if (params.CASE == 'drift') {
+                                sh '''
+                                    python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path('logs/foundation-live/staging-final.json')
+v = json.loads(p.read_text())
+v['smoke']['reference'] = 'synthetic-evidence-drift'
+p.write_text(json.dumps(v))
+PY
+                                '''
+                            }
+                            withCredentials([file(credentialsId: 'foundation-b1-target-reader', variable: 'KUBECONFIG')]) {
+                                sh 'python3 -m tools.final.live_release decide'
+                            }
+                        } catch (Exception stopped) {
+                            sh(script: 'python3 -m tools.final.live_release deny', returnStatus: true)
+                            throw stopped
+                        }
+                    }
+                }
+            }
+        }
+        stage('Apply to lab target and verify digest') {
+            steps {
+                withCredentials([file(credentialsId: 'foundation-b1-target-writer', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        set -eu
+                        for ns in devops-project devops-staging; do
+                            test "$(kubectl auth can-i patch deployment.apps/flask-deployment -n "$ns" || true)" = no
+                            test "$(kubectl auth can-i create pods/exec -n "$ns" || true)" = no
+                        done
+                        python3 - <<'PY' > production-deployment-rendered.yaml
+import json, os
+from lab.jenkins.b1.render_rbac import TARGET, fixture
+deployment, _ = fixture(TARGET)
+deployment["spec"]["template"]["metadata"]["annotations"]["devops.example.com/release-id"] = os.environ["PRODUCTION_RELEASE_ID"]
+print(json.dumps(deployment))
+PY
+                        python3 -m tools.final.live_release deploy
+                        kubectl -n "$PRODUCTION_NS" rollout status deployment/flask-deployment --timeout=180s
+                        python3 -m tools.final.live_release observe-production
+                    '''
+                }
+            }
+        }
+    }
+    post {
+        always {
+            archiveArtifacts artifacts: 'logs/foundation-live/*.json', allowEmptyArchive: true, fingerprint: true
+        }
+    }
+}

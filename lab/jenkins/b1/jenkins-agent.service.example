@@ -1,0 +1,23 @@
+[Unit]
+Description=Foundation B1 isolated Jenkins agent
+After=network-online.target
+
+[Service]
+User=foundation-b1-agent
+Group=foundation-b1-agent
+WorkingDirectory=/var/lib/foundation-b1-agent/work
+# Supply the platform-approved inbound launch through this root-owned executable.
+ExecStart=/opt/foundation-b1/start-agent
+Environment=PATH=/opt/foundation-b1/venv/bin:/usr/local/bin:/usr/bin:/bin
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/var/lib/jenkins -/run/docker.sock -/run/containerd/containerd.sock
+ReadWritePaths=/var/lib/foundation-b1-agent/work
+CapabilityBoundingSet=
+UMask=0077
+CPUQuota=80%
+MemoryMax=768M
+Restart=no

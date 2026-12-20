@@ -108,14 +108,14 @@ def observe_staging():
                                      "kind": "saved_output", "scope": "runtime_snapshot"}, "data": data}
     pod_data = subprocess.check_output(
         ["kubectl", "-n", data["namespace"], "exec", "deployment/flask-deployment", "--", "python", "-c",
-         """import json, urllib.request
-base = 'http://flask-service.devops-staging.svc.cluster.local'
+         """import json, sys, urllib.request
+base = f'http://flask-service.{sys.argv[1]}.svc.cluster.local'
 with urllib.request.urlopen(base + '/health', timeout=15) as r:
     assert r.status == 200 and json.load(r).get('status') == 'healthy'
 with urllib.request.urlopen(base + '/api/info', timeout=15) as r:
     assert r.status == 200
     print(json.dumps(json.load(r)))
-"""], timeout=40,
+""", data["namespace"]], timeout=40,
     )
     info = json.loads(pod_data)
     descriptor = get("descriptor.json")
