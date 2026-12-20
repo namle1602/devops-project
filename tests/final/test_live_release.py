@@ -66,3 +66,22 @@ def test_deploy_patch_tests_atomic_preconditions():
     assert [op["path"] for op in patch] == [
         "/metadata/uid", "/metadata/resourceVersion", "/spec/template", "/spec/template",
     ]
+
+
+def test_lab_repository_is_bound_to_fixed_namespaces():
+    assert live.release_repository({}) == live.IMAGE
+    with pytest.raises(ValueError, match="fixed lab namespaces"):
+        live.release_repository({"FOUNDATION_B1_LAB": "true", "PRODUCTION_NS": "devops-project"})
+    assert live.release_repository({"FOUNDATION_B1_LAB": "true", "STAGING_NS": "foundation-b1-staging",
+                                    "PRODUCTION_NS": "foundation-b1-target"}) == live.LAB_IMAGE
+
+
+def test_import_index_alias_is_accepted_only_for_the_verified_lab_artifact():
+    artifact = {"repository": live.LAB_IMAGE, "digest": live.LAB_MANIFEST}
+    raw = live.LAB_IMPORT_INDEX
+    assert live.resolved_image_id(artifact, "foundation-b1-target", raw) == (
+        f"{live.LAB_IMAGE}@{live.LAB_MANIFEST}"
+    )
+    assert live.resolved_image_id(artifact, "devops-project", raw) == raw
+    assert live.resolved_image_id({**artifact, "digest": "sha256:" + "0" * 64},
+                                  "foundation-b1-target", raw) == raw

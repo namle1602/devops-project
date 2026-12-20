@@ -1,6 +1,10 @@
 # Batch 1 · Runtime test trên Jenkins
 
-Job thử dùng phiên bản v36 đã có và kiểm chứng digest thực tế qua Kubernetes. Đích duy nhất là `foundation-b1-target`. Bằng chứng commit trong ca thử thuộc v36, còn SHA checkout của Jenkinsfile thuộc nhánh tích hợp. Ma trận này xét approval và đường writer. Nó không chạy Main CI, registry publishing hoặc Production recorder.
+Job thử dùng image lab non-root tạo từ source Flask v36. Đích duy nhất là `foundation-b1-target`. Bằng chứng commit trong ca thử thuộc v36, còn SHA checkout của Jenkinsfile thuộc nhánh tích hợp. Ma trận này xét approval và đường writer. Nó không chạy Main CI, registry publishing hoặc Production recorder.
+
+Image chạy là `localhost/foundation-b1/flask@sha256:523cf20e67adbe4361d1ea710dcd679473bfe09dba93ae13c7ddd16d8ffe4fdf`. Bản dựng dùng Dockerfile trong thư mục này và `app.py` xuất trực tiếp từ commit `971eb85bf10112e536a99b6661fa373123347be6`. OCI archive được chuyển vào containerd, checksum SHA-256 `6c0e8c7d0dd3024a129b23459860c1076d6826c20f33548f0e23f4f465e4e940`. CRI có thể hiển thị index import có digest `95c289d37a5604237a716e901afa592c2756435ffe30d33a43ae819526414c5c`. Đối chiếu bytes của index trong archive cho thấy đúng một manifest mang digest đã ghim.
+
+Chỉ ghi danh agent sau khi xác minh cách ly filesystem từ unit **và** cách ly credential theo phạm vi job. Unit systemd che đường dẫn trên host, còn phạm vi credential của Jenkins được kiểm soát tại controller. Nếu controller có credential Production ở phạm vi Global và lab chưa có cơ chế ngăn bind đã được xác minh, dừng trước khi ghi danh agent, tạo job hoặc cấp kubeconfig.
 
 ## Chuẩn bị một lần sau phê duyệt
 

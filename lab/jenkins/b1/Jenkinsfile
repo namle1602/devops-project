@@ -10,13 +10,14 @@ pipeline {
         choice(name: 'CASE', choices: ['normal', 'drift'], description: 'Negative drift modifies local evidence only')
     }
     environment {
+        FOUNDATION_B1_LAB = 'true'
         STAGING_NS = 'foundation-b1-staging'
         PRODUCTION_NS = 'foundation-b1-target'
         IMAGE_TAG = '36'
         CI_COMMIT = '971eb85bf10112e536a99b6661fa373123347be6'
-        IMAGE_DIGEST = 'sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a'
+        IMAGE_DIGEST = 'sha256:523cf20e67adbe4361d1ea710dcd679473bfe09dba93ae13c7ddd16d8ffe4fdf'
         IMAGE_MEDIA_TYPE = 'application/vnd.oci.image.manifest.v1+json'
-        DEPLOY_IMAGE = 'ghcr.io/namle1602/devops-flask-app@sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a'
+        DEPLOY_IMAGE = 'localhost/foundation-b1/flask@sha256:523cf20e67adbe4361d1ea710dcd679473bfe09dba93ae13c7ddd16d8ffe4fdf'
     }
     stages {
         stage('Validate Staging digest') {

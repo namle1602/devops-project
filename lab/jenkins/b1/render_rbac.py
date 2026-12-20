@@ -3,7 +3,7 @@ import json
 
 STAGING = "foundation-b1-staging"
 TARGET = "foundation-b1-target"
-IMAGE = "ghcr.io/namle1602/devops-flask-app@sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a"
+IMAGE = "localhost/foundation-b1/flask@sha256:523cf20e67adbe4361d1ea710dcd679473bfe09dba93ae13c7ddd16d8ffe4fdf"
 NAME = "flask-deployment"
 
 

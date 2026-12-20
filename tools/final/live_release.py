@@ -13,6 +13,12 @@ from tools.final import approval, release_evidence as evidence
 ROOT = Path("logs/foundation-live")
 CI_JOB = "CI/devops-ci-pipeline"
 IMAGE = "ghcr.io/namle1602/devops-flask-app"
+LAB_IMAGE = "localhost/foundation-b1/flask"
+LAB_MANIFEST = "sha256:523cf20e67adbe4361d1ea710dcd679473bfe09dba93ae13c7ddd16d8ffe4fdf"
+LAB_IMPORT_INDEX = (
+    "docker.io/library/import-2026-12-20@sha256:"
+    "95c289d37a5604237a716e901afa592c2756435ffe30d33a43ae819526414c5c"
+)
 MANIFESTS = {
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
@@ -37,6 +43,25 @@ def put(name, document):
 
 def get(name):
     return evidence.read_json(ROOT / name)
+
+
+def release_repository(env):
+    if env.get("FOUNDATION_B1_LAB") != "true":
+        return IMAGE
+    require((env.get("STAGING_NS"), env.get("PRODUCTION_NS"))
+            == ("foundation-b1-staging", "foundation-b1-target"),
+            "A local lab image requires the two fixed lab namespaces")
+    return LAB_IMAGE
+
+
+def resolved_image_id(artifact, namespace, observed):
+    # The checksum-verified lab archive index has exactly one entry, LAB_MANIFEST.
+    # CRI may return that index alias even when the Pod spec pins its manifest.
+    if (namespace in ("foundation-b1-staging", "foundation-b1-target")
+            and artifact["repository"] == LAB_IMAGE and artifact["digest"] == LAB_MANIFEST
+            and observed == LAB_IMPORT_INDEX):
+        return f"{LAB_IMAGE}@{LAB_MANIFEST}"
+    return observed
 
 
 def registry_manifest(raw, expected_digest):
@@ -66,7 +91,7 @@ def template_image(template):
 
 def rollout(descriptor, target, deploy, pods):
     ns = target["namespace"]
-    image = f"{IMAGE}@{descriptor['artifact']['digest']}"
+    image = f"{descriptor['artifact']['repository']}@{descriptor['artifact']['digest']}"
     template = deploy["spec"]["template"]
     require(deploy["metadata"]["namespace"] == ns and template_image(template) == image
             and template["metadata"]["annotations"][RELEASE_LABEL] == target["release_id"],
@@ -79,7 +104,8 @@ def rollout(descriptor, target, deploy, pods):
         require(pod["metadata"]["annotations"][RELEASE_LABEL] == target["release_id"]
                 and template_image(pod) == image, "Pod release or image differs")
         [container] = [c for c in pod["status"]["containerStatuses"] if c["name"] == "flask-app"]
-        rows.append({"uid": pod["metadata"]["uid"], "image_id": container["imageID"],
+        image_id = resolved_image_id(descriptor["artifact"], ns, container["imageID"])
+        rows.append({"uid": pod["metadata"]["uid"], "image_id": image_id,
                      "ready": container.get("ready") is True and any(
                          c.get("type") == "Ready" and c.get("status") == "True"
                          for c in pod["status"].get("conditions", []))})
@@ -195,7 +221,7 @@ def run(step):
                        "commit": env["CI_COMMIT"]},
             "ci": {"job": CI_JOB, "build": int(env["IMAGE_TAG"])},
             "cd": {"job": env["JOB_NAME"], "build": int(env["BUILD_NUMBER"])},
-            "artifact": {"repository": IMAGE, "tag": env["IMAGE_TAG"], "digest": env["IMAGE_DIGEST"],
+            "artifact": {"repository": release_repository(env), "tag": env["IMAGE_TAG"], "digest": env["IMAGE_DIGEST"],
                          "media_type": env["IMAGE_MEDIA_TYPE"]},
             "targets": [{"environment": name.lower(), "namespace": env[name + "_NS"],
                          "release_id": env[name + "_RELEASE_ID"]} for name in ("STAGING", "PRODUCTION")],
@@ -231,7 +257,8 @@ def run(step):
                 and desired["metadata"]["name"] == "flask-deployment"
                 and desired["spec"]["template"]["metadata"]["annotations"][RELEASE_LABEL] == target["release_id"]
                 and template_image(desired["spec"]["template"]) == env["DEPLOY_IMAGE"]
-                == f"{IMAGE}@{request['binding']['registry_digest']}", "Rendered target differs from approval")
+                == f"{release_repository(env)}@{request['binding']['registry_digest']}",
+                "Rendered target differs from approval")
         with Path("production-previous-image.txt").open("x", encoding="utf-8") as output:
             output.write(template_image(old_template))
         with Path("production-previous-template.json").open("x", encoding="utf-8") as output:
