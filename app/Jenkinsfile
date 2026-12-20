@@ -4,6 +4,8 @@ pipeline {
         label 'ci-agent'
     }
 
+    options { skipDefaultCheckout() }
+
     environment {
         REGISTRY = 'ghcr.io/namle1602'
         IMAGE_NAME = 'devops-flask-app'
@@ -18,6 +20,10 @@ pipeline {
                 git branch: 'main',
                     credentialsId: 'github-deploy-key',
                     url: 'git@github.com:namle1602/devops-project.git'
+                script {
+                    env.SOURCE_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                }
+                sh 'rm -f logs/foundation-live/publisher-digest.txt logs/foundation-live/registry-manifest.json logs/foundation-live/ci-evidence.json logs/foundation-live/pytest.xml && mkdir -p logs/foundation-live'
             }
         }
 
@@ -29,7 +35,7 @@ pipeline {
                         . venv/bin/activate
                         pip install --upgrade pip
                         pip install -r requirements.txt --timeout 60 --retries 10
-                        python3 -m pytest tests/test_app.py -v
+                        python3 -m pytest tests/test_app.py -v --junitxml=../logs/foundation-live/pytest.xml
                     '''
                 }
             }
@@ -157,8 +163,17 @@ rm -f '${logFile}'
 
                 runGhcrOperation(
                     'GHCR Push (versioned)',
-                    'podman --cgroup-manager=cgroupfs push "$FULL_IMAGE"'
+                    'podman --cgroup-manager=cgroupfs push --digestfile=logs/foundation-live/publisher-digest.txt "$FULL_IMAGE"'
                 )
+
+                runGhcrOperation(
+                    'GHCR Readback (versioned)',
+                    'skopeo inspect --raw "docker://$FULL_IMAGE" > logs/foundation-live/registry-manifest.json'
+                )
+                env.IMAGE_MEDIA_TYPE = sh(
+                    script: 'python3 -m tools.final.live_release registry', returnStdout: true
+                ).trim()
+                env.IMAGE_DIGEST = readFile('logs/foundation-live/publisher-digest.txt').trim()
 
                 runGhcrOperation(
                     'GHCR Push (latest)',
@@ -173,12 +188,16 @@ rm -f '${logFile}'
             steps {
                 echo "Triggering CD with IMAGE_TAG=${env.BUILD_NUMBER}"
 
+                archiveArtifacts artifacts: 'logs/foundation-live/ci-evidence.json,logs/foundation-live/pytest.xml,logs/foundation-live/registry-manifest.json', fingerprint: true
                 build job: '/CD/devops-cd-pipeline',
                     parameters: [
                         string(
                             name: 'IMAGE_TAG',
-                            value: "${env.BUILD_NUMBER}"
-                        )
+                            value: env.BUILD_NUMBER
+                        ),
+                        string(name: 'CI_COMMIT', value: env.SOURCE_COMMIT),
+                        string(name: 'IMAGE_DIGEST', value: env.IMAGE_DIGEST),
+                        string(name: 'IMAGE_MEDIA_TYPE', value: env.IMAGE_MEDIA_TYPE)
                     ],
                     wait: false
             }
