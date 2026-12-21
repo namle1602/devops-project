@@ -27,7 +27,13 @@ Mở decision, manifest readback, QueueListener và receipt theo tên case/run �
 
 ## Demo live
 
-Chờ policy Production được duyệt và kiểm soát UC01 được bật trên Main CI/CD qua Branch Protection. Khi đủ điều kiện, trình bày PR validation, webhook delivery, Main CI build, Trivy JSON và CycloneDX, decision, registry readback và authorization. Tiếp đến đối chiếu Main CD, Staging digest và smoke test. Dừng tại Manual Production Approval để Project Owner quyết định. Sau approval, đối chiếu Production digest, public endpoints và Release History. Chạy các demo tiêu cực ở lab.
+Policy Production `uc01-production-v1` đã được Project Owner duyệt. Activation chờ kiểm tra credential GHCR dành riêng cho publisher và cutover qua Branch Protection.
+
+1. Trong GitHub, tạo PAT classic hạn ngắn bằng [trang chọn write:packages](https://github.com/settings/tokens/new?scopes=write:packages). Kiểm tra tài khoản có quyền ghi package `namle1602/devops-flask-app` và token chỉ có `write:packages` cùng quyền đọc package đi kèm. Trong Jenkins mở **Release-Gate → Credentials → Folder → Add Credentials**, chọn **Username with password** và nhập trực tiếp token vào Password. ID là `uc01-ghcr-publisher`. Giữ job gate disabled cho đến khi kiểm tra xong.
+2. Trong cửa sổ cutover, đối soát Main queue và webhook ledger, kiểm credential scope và lưu backup cấu hình. Sau khi PR required check đạt và operator sẵn sàng cho Manual Approval, thu hồi publisher credential khỏi Main CI, mở gate và merge qua Branch Protection. Giữ đường dispatch ở trạng thái fail-closed nếu một bước không đạt.
+3. Mở Jenkins Main CI build và `Release-Gate/uc01-publish` tương ứng. Xem `ci-run.json`, `junit.xml`, `manifest.json`, `database.json`, `vuln.json`, `sbom.json`, `decision.json`, `registry-manifest.json` và `permit.json`. Đối chiếu source SHA, CI build, policy/DB pin, manifest/platform digest và gate run. Dùng registry digest bất biến trong dữ liệu đối chiếu. BLOCK/HOLD phải dừng trước publish hoặc dispatch.
+4. Trong Main CD, kiểm stage xác thực permit trước Staging, kiểm smoke và Pod imageID, rồi dừng tại **Manual Production Approval**. Operator chọn Approve hoặc Reject trên Jenkins. Sau Approve, đối chiếu Production rollout và Release History. Chạy các demo từ chối trong lab.
+5. Nếu credential bind, digest readback, upstream, chữ ký hoặc expiry sai, dừng ở trạng thái đóng. Đối soát claim theo CI build và registry metadata trước mọi retry. Nếu cần rollback cấu hình, disable gate và giữ dispatch, dùng bản backup để phục hồi cấu hình hợp lệ, rồi đối soát queue và v42. Khôi phục đường publish cũ thiếu gate cần quyết định riêng.
 
 ## Khép phiên lab
 
