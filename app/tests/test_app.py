@@ -29,6 +29,7 @@ def test_index_endpoint(client):
 def test_health_endpoint(client):
     response = client.get("/health")
     assert response.status_code == 200
+    assert response.mimetype == "application/json"
     assert response.get_json() == {"status": "healthy"}
 
 
