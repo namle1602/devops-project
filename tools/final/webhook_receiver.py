@@ -36,15 +36,16 @@ def named_repository(repository, name):
     return isinstance(repository, dict) and repository.get("full_name") == name
 
 
-def parse_pull_request(data, config, delivery):
+def parse_pull_request(data, config, delivery, *, allow_closed=False):
     action = data.get("action")
-    if action not in PR_ACTIONS:
+    closed = allow_closed and action == "closed"
+    if action not in PR_ACTIONS and not closed:
         raise Rejected(422, "PR_ACTION_NOT_ALLOWED")
     number, pr = data.get("number"), data.get("pull_request")
     if (type(number) is not int or not 0 < number <= (1 << 63) - 1
             or not isinstance(pr, dict) or type(pr.get("number")) is not int or pr["number"] != number):
         raise Rejected(400, "PR_IDENTITY_INVALID")
-    if pr.get("state") != "open" or pr.get("draft") is not False:
+    if pr.get("state") != ("closed" if closed else "open") or (not closed and pr.get("draft") is not False):
         raise Rejected(422, "PR_NOT_ELIGIBLE")
     base, head = pr.get("base"), pr.get("head")
     if not isinstance(base, dict) or not isinstance(head, dict):
@@ -66,7 +67,7 @@ def parse_pull_request(data, config, delivery):
     return PullRequest(delivery, config.repository, config.ref, head["sha"], number, base["sha"], action)
 
 
-def receive(queue, config, secret, raw, *, signature, event_type, delivery):
+def verified_payload(config, secret, raw, *, signature, delivery):
     if len(raw) > config.max_body_bytes:
         raise Rejected(413, "BODY_TOO_LARGE")
     if not signature or not re.fullmatch(r"sha256=[0-9a-f]{64}", signature):
@@ -74,8 +75,6 @@ def receive(queue, config, secret, raw, *, signature, event_type, delivery):
     expected = "sha256=" + hmac.new(secret, raw, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, signature):
         raise Rejected(401, "SIGNATURE_INVALID")
-    if event_type != "push" and not (event_type == "pull_request" and config.pr_mock_job):
-        raise Rejected(422, "EVENT_NOT_ALLOWED")
     try:
         identifier = str(UUID(delivery))
         if identifier != delivery.lower():
@@ -93,6 +92,13 @@ def receive(queue, config, secret, raw, *, signature, event_type, delivery):
         raise Rejected(422, "DISPATCH_OVERRIDE")
     if not named_repository(data.get("repository"), config.repository):
         raise Rejected(422, "REPOSITORY_NOT_ALLOWED")
+    return identifier, data
+
+
+def receive(queue, config, secret, raw, *, signature, event_type, delivery):
+    identifier, data = verified_payload(config, secret, raw, signature=signature, delivery=delivery)
+    if event_type != "push" and not (event_type == "pull_request" and config.pr_mock_job):
+        raise Rejected(422, "EVENT_NOT_ALLOWED")
     if event_type == "pull_request":
         event = parse_pull_request(data, config, identifier)
     else:
@@ -116,7 +122,7 @@ def receive(queue, config, secret, raw, *, signature, event_type, delivery):
     return {"result": action, "delivery_id": identifier, "key": event.key}
 
 
-def make_handler(queue, config, secret):
+def make_handler(queue, config, secret, *, path=ROUTE, process=receive):
     if not isinstance(secret, bytes) or not secret:
         raise ValueError("A webhook secret is required")
 
@@ -164,11 +170,11 @@ def make_handler(queue, config, secret):
             return raw
 
         def do_POST(self):
-            if self.path != ROUTE:
+            if self.path != path:
                 self.reply(404, {"error": "ROUTE_NOT_FOUND"})
                 return
             try:
-                result = receive(
+                result = process(
                     queue, config, secret, self.read_body(),
                     signature=self.one_header("X-Hub-Signature-256"),
                     event_type=self.one_header("X-GitHub-Event"),

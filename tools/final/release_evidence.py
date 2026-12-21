@@ -8,10 +8,6 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
-from referencing import Registry, Resource
-
-
 SCHEMAS = Path(__file__).resolve().parents[2] / "schemas"
 DESCRIPTOR_ID = "urn:devops-project:release-descriptor:v1"
 SINGLE_EVENTS = ("ci_run", "cd_run", "registry_observation", "recorder_result")
@@ -61,6 +57,9 @@ def has_timestamp(value):
 
 @lru_cache(maxsize=1)
 def validators():
+    from jsonschema import Draft202012Validator, FormatChecker
+    from referencing import Registry, Resource
+
     descriptor = read_json(SCHEMAS / "release-descriptor.v1.schema.json")
     event = read_json(SCHEMAS / "release-event.v1.schema.json")
     registry = Registry().with_resource(DESCRIPTOR_ID, Resource.from_contents(descriptor))
