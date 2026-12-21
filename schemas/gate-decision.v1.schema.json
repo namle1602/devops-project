@@ -20,7 +20,7 @@
       "const": 1
     },
     "scope": {
-      "enum": ["OFFLINE_TEST_ONLY", "ISOLATED_LAB_TEST_ONLY"]
+      "enum": ["OFFLINE_TEST_ONLY", "ISOLATED_LAB_TEST_ONLY", "PRODUCTION_ENFORCEMENT"]
     },
     "outcome": {
       "enum": [
@@ -374,7 +374,7 @@
           "$ref": "#/$defs/text"
         },
         "status": {
-          "const": "TEST_ONLY"
+          "enum": ["TEST_ONLY", "OWNER_APPROVED"]
         },
         "scanner": {
           "$ref": "#/$defs/scanner"

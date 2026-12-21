@@ -16,9 +16,12 @@ QUARANTINE = "registry.example.invalid/uc01/quarantine"
 SINK = "uc01-offline-sink"
 OFFLINE_SCOPE = "OFFLINE_TEST_ONLY"
 LAB_SCOPE = "ISOLATED_LAB_TEST_ONLY"
+PRODUCTION_SCOPE = "PRODUCTION_ENFORCEMENT"
 BOUNDARIES = {
     OFFLINE_SCOPE: (QUARANTINE, "fixture-registry-reader", SINK),
     LAB_SCOPE: ("127.0.0.1:19551/uc01-quarantine/fixture", "uc01-verifier", "uc01-lab-sink"),
+    PRODUCTION_SCOPE: ("ghcr.io/namle1602/devops-flask-app", "uc01-production-verifier",
+                       "Production-Release/devops-cd-pipeline"),
 }
 PERMITTED = ("ALLOW", "ALLOW_WITH_EXCEPTION")
 SCAN_ERRORS = ("SCAN_BUDGET_EXCEEDED", "SCANNER_UNAVAILABLE", "SCANNER_PERMANENT_ERROR")
@@ -121,6 +124,8 @@ def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, 
     }
     try:
         validate("policy", policy)
+        require(policy["status"] == ("OWNER_APPROVED" if scope == PRODUCTION_SCOPE else "TEST_ONLY"),
+                "POLICY_SCOPE_MISMATCH")
         validate("subject", subject)
         validate("build", build["hashes"])
         original = descriptor_subject(descriptor, subject["os"], subject["architecture"])

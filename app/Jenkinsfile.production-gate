@@ -1,0 +1,94 @@
+pipeline {
+    agent none
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        disableRestartFromStage()
+        timestamps()
+    }
+    parameters {
+        string(name: 'UC01_CI_BUILD', defaultValue: '')
+        string(name: 'UC01_CI_COMMIT', defaultValue: '')
+    }
+    stages {
+        stage('Verify candidate origin') {
+            agent { label 'uc01-production-scanner' }
+            steps {
+                script {
+                    def causes = currentBuild.getBuildCauses()
+                    if (causes.size() != 1 || causes[0].upstreamProject != 'Main-CI/devops-ci-pipeline' ||
+                        !(params.UC01_CI_BUILD ==~ /[1-9][0-9]*/) ||
+                        causes[0].upstreamBuild?.toString() != params.UC01_CI_BUILD ||
+                        !(params.UC01_CI_COMMIT ==~ /[0-9a-f]{40}/)) {
+                        error('Only a linked Main CI run can submit a release candidate')
+                    }
+                }
+                deleteDir()
+                withCredentials([usernamePassword(credentialsId: 'uc01-ci-artifact-reader',
+                                                  usernameVariable: 'UC01_API_USER',
+                                                  passwordVariable: 'UC01_API_TOKEN')]) {
+                    sh '/opt/uc01-production/bin/gate-runtime fetch'
+                }
+                sh '/opt/uc01-production/bin/gate-runtime scan'
+                stash name: 'scanned-candidate', includes: 'uc01/**'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'uc01/evidence/*.json,uc01/evidence/junit.xml',
+                                     fingerprint: true, allowEmptyArchive: true
+                }
+            }
+        }
+        stage('Evaluate policy') {
+            agent { label 'uc01-production-authorizer' }
+            steps {
+                deleteDir()
+                unstash 'scanned-candidate'
+                sh '/opt/uc01-production/bin/gate-runtime assess'
+                stash name: 'approved-candidate', includes: 'uc01/**'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'uc01/evidence/decision.json,uc01/evidence/normalized.json',
+                                     fingerprint: true, allowEmptyArchive: true
+                }
+            }
+        }
+        stage('Publish approved digest') {
+            agent { label 'uc01-production-publisher' }
+            steps {
+                deleteDir()
+                unstash 'approved-candidate'
+                sh '/opt/uc01-production/bin/gate-runtime check-publish'
+                withCredentials([usernamePassword(credentialsId: 'uc01-ghcr-publisher',
+                                                  usernameVariable: 'UC01_GHCR_USER',
+                                                  passwordVariable: 'UC01_GHCR_TOKEN')]) {
+                    sh '/opt/uc01-production/bin/gate-runtime publish'
+                }
+                stash name: 'published-candidate', includes: 'uc01/evidence/**'
+            }
+        }
+        stage('Independent registry readback and authorization') {
+            agent { label 'uc01-production-authorizer' }
+            steps {
+                deleteDir()
+                unstash 'published-candidate'
+                sh '/opt/uc01-production/bin/gate-runtime readback'
+                script {
+                    def permit = sh(script: '/opt/uc01-production/bin/gate-runtime issue', returnStdout: true).trim()
+                    def digest = readFile('uc01/evidence/image-digest.txt').trim()
+                    def media = readFile('uc01/evidence/image-media.txt').trim()
+                    archiveArtifacts artifacts: 'uc01/evidence/**', fingerprint: true
+                    build job: '/Production-Release/devops-cd-pipeline', wait: false, parameters: [
+                        string(name: 'IMAGE_TAG', value: params.UC01_CI_BUILD),
+                        string(name: 'CI_COMMIT', value: params.UC01_CI_COMMIT),
+                        string(name: 'IMAGE_DIGEST', value: digest),
+                        string(name: 'IMAGE_MEDIA_TYPE', value: media),
+                        string(name: 'UC01_GATE_BUILD', value: env.BUILD_NUMBER),
+                        string(name: 'UC01_PERMIT', value: permit)
+                    ]
+                }
+            }
+        }
+    }
+}
