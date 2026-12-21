@@ -28,7 +28,7 @@ def choose(config, cache):
     for repository in approved["database_sources"]:
         try:
             manifest = subprocess.check_output(
-                ["/usr/bin/skopeo", "inspect", "--raw", f"docker://{repository}:2"],
+                ["/usr/bin/skopeo", "inspect", "--raw", "--no-creds", f"docker://{repository}:2"],
                 timeout=20, stderr=subprocess.DEVNULL)
             version = gate.hash_bytes(manifest)
             target = cache / version[7:]

@@ -209,6 +209,15 @@ def bind_cd(payload, ledger, cd_build, *, register):
         gate.require(row == bound, "PERMIT_ALREADY_CLAIMED_OR_UNREGISTERED")
 
 
+def verify_registry_availability(payload):
+    digest = payload["authorization"]["subject"]["manifest"]
+    raw = subprocess.check_output(["/usr/bin/skopeo", "inspect", "--raw", "--no-creds",
+                                   f"docker://{REPOSITORY}@{digest}"], timeout=20)
+    gate.require(len(raw) <= PERMIT_LIMIT and gate.hash_bytes(raw) == digest
+                 and gate.read_report(raw)["mediaType"] == payload["media_type"],
+                 "CD_REGISTRY_MANIFEST_MISMATCH")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("command", choices=("assess", "check-publish", "issue", "verify"))
@@ -220,6 +229,8 @@ def main():
                          commit=os.environ["CI_COMMIT"], digest=os.environ["IMAGE_DIGEST"],
                          media=os.environ["IMAGE_MEDIA_TYPE"], gate_build=int(os.environ["UC01_GATE_BUILD"]),
                          job=os.environ["JOB_NAME"], at=now())
+        if args.claim:
+            verify_registry_availability(payload)
         bind_cd(payload, Path("/var/lib/production-release-agent/work/uc01-state/claims.sqlite"),
                 int(os.environ["BUILD_NUMBER"]), register=args.claim)
         print("PRODUCTION_GATE_PERMIT_VERIFIED")
