@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: foundation-staging
+  namespace: devops-staging
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: foundation-staging
+  namespace: devops-staging
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["flask-deployment"]
+    verbs: ["patch"]
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["flask-service"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: foundation-staging
+  namespace: devops-staging
+subjects:
+  - kind: ServiceAccount
+    name: foundation-staging
+    namespace: devops-staging
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: foundation-staging
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: foundation-production-reader
+  namespace: devops-project
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: foundation-production-reader
+  namespace: devops-project
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["flask-deployment"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: foundation-production-reader
+  namespace: devops-project
+subjects:
+  - kind: ServiceAccount
+    name: foundation-production-reader
+    namespace: devops-project
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: foundation-production-reader
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: foundation-production-writer
+  namespace: devops-project
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: foundation-production-writer
+  namespace: devops-project
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["flask-deployment"]
+    verbs: ["patch"]
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["flask-service"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["flask-release-history"]
+    verbs: ["get", "update"]
+  - apiGroups: ["networking.istio.io"]
+    resources: ["gateways"]
+    resourceNames: ["flask-gateway"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["networking.istio.io"]
+    resources: ["virtualservices"]
+    resourceNames: ["flask-virtualservice"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: foundation-production-writer
+  namespace: devops-project
+subjects:
+  - kind: ServiceAccount
+    name: foundation-production-writer
+    namespace: devops-project
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: foundation-production-writer

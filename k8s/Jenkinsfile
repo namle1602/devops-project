@@ -385,6 +385,8 @@ print("Staging rollback health check PASSED")
                         summary = sh(script: 'python3 -m tools.final.live_release open',
                                      returnStdout: true).trim()
                     }
+                    archiveArtifacts artifacts: 'logs/foundation-live/descriptor.json,logs/foundation-live/staging.json,logs/foundation-live/request.json',
+                                     fingerprint: true
                     def response
                     try {
                         timeout(time: 5, unit: 'MINUTES') {
@@ -527,10 +529,10 @@ print("PODS_VERIFIED: 2/2",expected)
                             -f istio/flask-virtualservice.yaml \
                             -n "${PRODUCTION_NS}"
 
-                        kubectl get gateways.networking.istio.io \
+                        kubectl get gateways.networking.istio.io flask-gateway \
                             -n "${PRODUCTION_NS}"
 
-                        kubectl get virtualservices.networking.istio.io \
+                        kubectl get virtualservices.networking.istio.io flask-virtualservice \
                             -n "${PRODUCTION_NS}"
 
                         echo "Istio configuration deployed successfully!"
