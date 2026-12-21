@@ -1,0 +1,32 @@
+[Unit]
+Description=Foundation B2 GitHub webhook validation and deduplication
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=foundation-b2-webhook
+Group=foundation-b2-webhook
+WorkingDirectory=/opt/foundation-b2-webhook
+StateDirectory=foundation-b2-webhook
+StateDirectoryMode=0700
+LoadCredential=github-webhook:/etc/foundation-b2-webhook/secret
+ExecStart=/usr/bin/python3 -m tools.final.webhook_native_bridge --secret-file %d/github-webhook --database /var/lib/foundation-b2-webhook/deliveries.sqlite --repository namle1602/devops-project --jenkins-private-host 10.10.1.4
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+MemoryMax=192M
+TasksMax=64
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

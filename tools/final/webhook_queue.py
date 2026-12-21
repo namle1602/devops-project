@@ -6,8 +6,6 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
-
 from tools.final.release_evidence import canonical_digest
 
 
@@ -26,6 +24,8 @@ class WebhookConfig:
 
     @classmethod
     def load(cls, path):
+        import yaml
+
         with Path(path).open(encoding="utf-8") as source:
             data = yaml.safe_load(source)
         expected = {"repository", "ref", "mock_job", "max_body_bytes",
@@ -184,13 +184,19 @@ class WebhookQueue:
             self.audit(connection, key, event.delivery_id, action, now)
             return action
 
-    def claim(self):
+    def state_for(self, key):
+        with closing(self.connect()) as connection:
+            row = connection.execute("SELECT state FROM events WHERE key = ?", (key,)).fetchone()
+            return row["state"] if row else None
+
+    def claim(self, key=None):
         now = self.clock()
         with self.transaction() as connection:
             row = connection.execute(
                 """SELECT * FROM events WHERE state = 'READY' AND next_attempt_at <= ?
+                   AND (? IS NULL OR key = ?)
                    ORDER BY next_attempt_at, created_at, key LIMIT 1""",
-                (now,),
+                (now, key, key),
             ).fetchone()
             if row is None:
                 return None
