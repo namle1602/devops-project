@@ -220,7 +220,7 @@ def main():
                          commit=os.environ["CI_COMMIT"], digest=os.environ["IMAGE_DIGEST"],
                          media=os.environ["IMAGE_MEDIA_TYPE"], gate_build=int(os.environ["UC01_GATE_BUILD"]),
                          job=os.environ["JOB_NAME"], at=now())
-        bind_cd(payload, Path("/var/lib/uc01-production/cd/claims.sqlite"),
+        bind_cd(payload, Path("/var/lib/production-release-agent/work/uc01-state/claims.sqlite"),
                 int(os.environ["BUILD_NUMBER"]), register=args.claim)
         print("PRODUCTION_GATE_PERMIT_VERIFIED")
         return
