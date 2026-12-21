@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -29,11 +30,11 @@ def write(path, value):
 
 
 def api(actor, *args):
-    return subprocess.check_output(["/opt/uc01-b3/jenkins-api", actor, *args], timeout=20)
+    helper = "jenkins-direct" if os.environ.get("UC01_LAB_JENKINS_DIRECT") == "1" else "jenkins-api"
+    return subprocess.check_output([f"/opt/uc01-b3/{helper}", actor, *args], timeout=20)
 
 
-def prepare(root, scan_root, source_descriptor, ci_build, policy_path, at):
-    evidence_dir = Path("/var/lib/uc01-b2-scan")
+def prepare(root, scan_root, source_descriptor, ci_build, policy_path, at, evidence_dir):
     manifest = (root / "manifest.json").read_bytes()
     junit = (root / "junit.xml").read_bytes()
     if source_descriptor:
@@ -144,10 +145,11 @@ def send(output, authorization, *, lose_ack=False):
             "subject": authorization["subject"]}
 
 
-def finish(output, observed_at, journal, *, lose_ack=False):
-    descriptor = json.loads((output / "descriptor.json").read_bytes())
-    decision = json.loads((output / "decision.json").read_bytes())
-    raw = (output / "registry-manifest.json").read_bytes()
+def finish(output, observed_at, journal, *, lose_ack=False, inputs=None):
+    inputs = output if inputs is None else inputs
+    descriptor = json.loads((inputs / "descriptor.json").read_bytes())
+    decision = json.loads((inputs / "decision.json").read_bytes())
+    raw = (inputs / "registry-manifest.json").read_bytes()
     repository, verifier, _ = gate.BOUNDARIES[gate.LAB_SCOPE]
     subject = {**decision["binding"]["subject"], "repository": repository,
                "manifest": gate.hash_bytes(raw), "platform": gate.hash_bytes(raw)}
@@ -183,16 +185,19 @@ if __name__ == "__main__":
     p.add_argument("--source-descriptor", type=Path)
     p.add_argument("--ci-build", type=int)
     p.add_argument("--transient-evidence", type=Path)
+    p.add_argument("--db-evidence", type=Path, default=Path("/var/lib/uc01-b2-scan"))
     p.add_argument("--policy", type=Path, required=True)
     endpoint = commands.add_parser("finish")
     endpoint.add_argument("output", type=Path)
     endpoint.add_argument("observed_at")
     endpoint.add_argument("journal", type=Path)
     endpoint.add_argument("--lose-ack", action="store_true")
+    endpoint.add_argument("--sealed-input", type=Path)
     args = cli.parse_args()
     if args.mode == "assess":
         args.output.mkdir(exist_ok=False)
-        d, p, b, r = prepare(args.source, args.scan, args.source_descriptor, args.ci_build, args.policy, now())
+        d, p, b, r = prepare(args.source, args.scan, args.source_descriptor, args.ci_build, args.policy, now(),
+                             args.db_evidence)
         for name, data in (("descriptor", d), ("policy", p), ("build", b)):
             write(args.output / (name + ".json"), data)
         result = assess(args.case, d, p, b, r, args.output, transient_evidence=args.transient_evidence)
@@ -200,4 +205,4 @@ if __name__ == "__main__":
         print(json.dumps({"outcome": result["outcome"], "reason": result["reason_codes"],
                           "findings": len(result["finding_ids"])}))
     else:
-        finish(args.output, args.observed_at, args.journal, lose_ack=args.lose_ack)
+        finish(args.output, args.observed_at, args.journal, lose_ack=args.lose_ack, inputs=args.sealed_input)
