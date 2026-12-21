@@ -1,4 +1,5 @@
 
+import hashlib
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ VERSION = os.environ["IMAGE_TAG"]
 RELEASE_ID = os.environ["PRODUCTION_RELEASE_ID"]
 CD_BUILD = int(os.environ["BUILD_NUMBER"])
 CONFIGMAP = "flask-release-history"
+EVIDENCE_DIR = Path("logs/foundation-live")
 
 
 def kubectl(*args):
@@ -132,6 +134,56 @@ def validate_production():
     return commit
 
 
+def approved_release_metadata(commit):
+    def read(name):
+        return json.loads((EVIDENCE_DIR / name).read_text(encoding="utf-8"))
+
+    descriptor = read("descriptor.json")
+    request = read("request.json")
+    decision = read("decision.json")
+    write_attempt = read("write-attempt.json")
+    binding = request["binding"]
+    actor = decision.get("actor")
+    if (decision.get("decision") != "APPROVED" or decision.get("binding") != binding
+            or not isinstance(actor, str) or not actor or actor.strip() != actor
+            or write_attempt.get("actor") != actor or write_attempt.get("target") != binding["target"]):
+        raise RuntimeError("Recorder requires the approved Jenkins decision used for the Production write")
+
+    issued_at = datetime.fromisoformat(request["at"])
+    approved_at = datetime.fromisoformat(decision["at"])
+    written_at = datetime.fromisoformat(write_attempt["at"])
+    expires_at = datetime.fromisoformat(request["expires_at"])
+    if any(t.utcoffset() is None for t in (issued_at, approved_at, written_at, expires_at)):
+        raise RuntimeError("Recorder approval timestamps require a timezone")
+    if not issued_at <= approved_at <= written_at < expires_at:
+        raise RuntimeError("Recorder approval timestamps do not cover the Production write")
+
+    image_repo, digest = os.environ["IMAGE_REPO"], os.environ["IMAGE_DIGEST"]
+    cd_run = {"job": os.environ["JOB_NAME"], "build": CD_BUILD}
+    target = {"environment": "production", "namespace": NAMESPACE, "release_id": RELEASE_ID}
+    canonical = json.dumps(descriptor, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                           allow_nan=False).encode("utf-8")
+    descriptor_digest = "sha256:" + hashlib.sha256(canonical).hexdigest()
+    if (commit != os.environ["CI_COMMIT"] or commit != descriptor["source"]["commit"]
+            or commit != binding["source_commit"] or VERSION != descriptor["version"]
+            or digest != binding["registry_digest"] or digest != binding["image_digest"]
+            or digest != descriptor["artifact"]["digest"]
+            or image_repo != descriptor["artifact"]["repository"]
+            or image_repo != binding["image_repository"] or IMAGE != f"{image_repo}@{digest}"
+            or cd_run != descriptor["cd"] or cd_run != binding["jenkins_run"]
+            or target != binding["target"] or target not in descriptor["targets"]
+            or descriptor_digest != binding["descriptor_digest"]
+            or descriptor["ci"]["build"] != int(VERSION)):
+        raise RuntimeError("Recorder identity differs from approved release")
+
+    return {
+        "ci_job": descriptor["ci"]["job"],
+        "ci_build": descriptor["ci"]["build"],
+        "image_digest": digest,
+        "approval_actor": actor,
+    }
+
+
 def record_release(commit):
     release = {
         "version": VERSION,
@@ -142,13 +194,8 @@ def record_release(commit):
         "deployed_at": datetime.now(timezone.utc).isoformat(),
         "cd_build": CD_BUILD,
         "release_id": RELEASE_ID,
+        **approved_release_metadata(commit),
     }
-
-    if os.environ.get("CI_COMMIT"):
-        if commit != os.environ["CI_COMMIT"] or IMAGE != f"{os.environ['IMAGE_REPO']}@{os.environ['IMAGE_DIGEST']}":
-            raise RuntimeError("Recorder identity differs from approved release")
-        release.update(ci_job="Main-CI/devops-ci-pipeline", ci_build=int(VERSION),
-                       image_digest=os.environ["IMAGE_DIGEST"])
 
     for attempt in range(3):
         cm = json.loads(
