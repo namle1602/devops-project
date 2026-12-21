@@ -1,0 +1,35 @@
+pipeline {
+    agent { label 'foundation-b1-isolated' }
+    options { disableConcurrentBuilds(); skipDefaultCheckout(); timeout(time: 2, unit: 'MINUTES') }
+    parameters {
+        string(name: 'REPLAY_KEY')
+        string(name: 'AUTHORIZATION_HASH')
+        string(name: 'MANIFEST')
+    }
+    stages {
+        stage('Write lab receipt') {
+            steps {
+                deleteDir()
+                sh '''
+                    set -eu
+                    python3 - <<'PY'
+import json
+import os
+import re
+from pathlib import Path
+receipt = {}
+for field in ('REPLAY_KEY', 'AUTHORIZATION_HASH', 'MANIFEST'):
+    value = os.environ[field]
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', value):
+        raise SystemExit("invalid receipt identity")
+    receipt[field.lower()] = value
+receipt["job"] = os.environ["JOB_NAME"]
+receipt["build"] = int(os.environ["BUILD_NUMBER"])
+Path("receipt.json").write_text(json.dumps(receipt) + chr(10))
+PY
+                '''
+                archiveArtifacts artifacts: 'receipt.json', fingerprint: true
+            }
+        }
+    }
+}
