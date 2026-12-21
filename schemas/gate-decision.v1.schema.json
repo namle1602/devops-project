@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:devops-project:gate-decision:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "scope",
+    "outcome",
+    "reason_codes",
+    "at",
+    "binding",
+    "scan",
+    "finding_ids",
+    "waivers",
+    "authorization_expires_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "scope": {
+      "const": "OFFLINE_TEST_ONLY"
+    },
+    "outcome": {
+      "enum": [
+        "ALLOW",
+        "BLOCK",
+        "HOLD",
+        "ALLOW_WITH_EXCEPTION"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      },
+      "minItems": 1
+    },
+    "at": {
+      "$ref": "#/$defs/time"
+    },
+    "binding": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_sha",
+            "subject",
+            "descriptor_hash",
+            "ci",
+            "target",
+            "policy_version",
+            "policy_hash",
+            "build"
+          ],
+          "properties": {
+            "source_sha": {
+              "$ref": "#/$defs/commit"
+            },
+            "subject": {
+              "$ref": "#/$defs/subject"
+            },
+            "descriptor_hash": {
+              "$ref": "#/$defs/digest"
+            },
+            "ci": {
+              "$ref": "urn:devops-project:release-descriptor:v1#/$defs/build_ref"
+            },
+            "target": {
+              "$ref": "#/$defs/text"
+            },
+            "policy_version": {
+              "$ref": "#/$defs/text"
+            },
+            "policy_hash": {
+              "$ref": "#/$defs/digest"
+            },
+            "build": {
+              "$ref": "#/$defs/build"
+            }
+          }
+        }
+      ]
+    },
+    "scan": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "report_hash",
+            "scanner",
+            "database",
+            "scanned_at"
+          ],
+          "properties": {
+            "report_hash": {
+              "$ref": "#/$defs/digest"
+            },
+            "scanner": {
+              "$ref": "#/$defs/scanner"
+            },
+            "database": {
+              "$ref": "#/$defs/database"
+            },
+            "scanned_at": {
+              "$ref": "#/$defs/time"
+            }
+          }
+        }
+      ]
+    },
+    "finding_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "waivers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/waiver"
+      }
+    },
+    "authorization_expires_at": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/time"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "ALLOW",
+              "ALLOW_WITH_EXCEPTION"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "binding": {
+            "type": "object"
+          },
+          "scan": {
+            "type": "object"
+          },
+          "authorization_expires_at": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "authorization_expires_at": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "ALLOW_WITH_EXCEPTION"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "waivers": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "waivers": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "\\S"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "manifest",
+        "platform",
+        "os",
+        "architecture"
+      ],
+      "properties": {
+        "repository": {
+          "$ref": "urn:devops-project:release-descriptor:v1#/$defs/image_repository"
+        },
+        "manifest": {
+          "$ref": "#/$defs/digest"
+        },
+        "platform": {
+          "$ref": "#/$defs/digest"
+        },
+        "os": {
+          "$ref": "#/$defs/text"
+        },
+        "architecture": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "junit_hash",
+        "sbom_hash"
+      ],
+      "properties": {
+        "junit_hash": {
+          "$ref": "#/$defs/digest"
+        },
+        "sbom_hash": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "scanner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "version"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "updated_at"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "severity"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "severity": {
+          "enum": [
+            "UNKNOWN",
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "CRITICAL"
+          ]
+        }
+      }
+    },
+    "waiver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "finding",
+        "approver",
+        "source_sha",
+        "subject",
+        "target",
+        "policy_hash",
+        "expires_at"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "finding": {
+          "$ref": "#/$defs/text"
+        },
+        "approver": {
+          "$ref": "#/$defs/text"
+        },
+        "source_sha": {
+          "$ref": "#/$defs/commit"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "target": {
+          "$ref": "#/$defs/text"
+        },
+        "policy_hash": {
+          "$ref": "#/$defs/digest"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "status",
+        "scanner",
+        "database_version",
+        "blocked_severities",
+        "max_database_age_seconds",
+        "max_scan_age_seconds",
+        "authorization_seconds",
+        "waiver_approvers"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "const": "TEST_ONLY"
+        },
+        "scanner": {
+          "$ref": "#/$defs/scanner"
+        },
+        "database_version": {
+          "$ref": "#/$defs/text"
+        },
+        "blocked_severities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "UNKNOWN",
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "max_database_age_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_scan_age_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "authorization_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "waiver_approvers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "source_sha",
+        "subject",
+        "scanner",
+        "database",
+        "scanned_at",
+        "build",
+        "findings"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source_sha": {
+          "$ref": "#/$defs/commit"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "scanner": {
+          "$ref": "#/$defs/scanner"
+        },
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "scanned_at": {
+          "$ref": "#/$defs/time"
+        },
+        "build": {
+          "$ref": "#/$defs/build"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        }
+      }
+    }
+  }
+}

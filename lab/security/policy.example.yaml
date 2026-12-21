@@ -1,0 +1,11 @@
+version: uc01-b1-fixture-v1
+status: TEST_ONLY
+scanner:
+  identity: fixture-scanner
+  version: mock-1
+database_version: fixture-db-1
+blocked_severities: [HIGH, CRITICAL]
+max_database_age_seconds: 3600
+max_scan_age_seconds: 600
+authorization_seconds: 300
+waiver_approvers: [fixture-security-owner]
