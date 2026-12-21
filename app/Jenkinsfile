@@ -1,215 +1,56 @@
-
 pipeline {
-    agent {
-        label 'ci-agent'
+    agent { label 'ci-agent' }
+    options {
+        skipDefaultCheckout()
+        disableRestartFromStage()
     }
-
-    options { skipDefaultCheckout() }
-
     environment {
-        REGISTRY = 'ghcr.io/namle1602'
-        IMAGE_NAME = 'devops-flask-app'
-        IMAGE_TAG = "${env.BUILD_NUMBER}"
-        FULL_IMAGE = "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
-        LATEST_IMAGE = "${REGISTRY}/${IMAGE_NAME}:latest"
+        CANDIDATE_IMAGE = "localhost/uc01-candidate:ci-${env.BUILD_NUMBER}"
     }
-
     stages {
         stage('Checkout') {
             steps {
-                git branch: 'main',
-                    credentialsId: 'github-deploy-key',
+                git branch: 'main', credentialsId: 'github-deploy-key',
                     url: 'git@github.com:namle1602/devops-project.git'
                 script {
                     env.SOURCE_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
                 }
-                sh 'rm -f logs/foundation-live/publisher-digest.txt logs/foundation-live/registry-manifest.json logs/foundation-live/ci-evidence.json logs/foundation-live/pytest.xml && mkdir -p logs/foundation-live'
+                sh 'mkdir -p logs/uc01 && rm -f logs/uc01/image.tar logs/uc01/junit.xml'
             }
         }
-
         stage('Install Dependencies & Unit Test') {
             steps {
                 dir('app') {
                     sh '''
+                        set -eu
                         python3 -m venv venv
                         . venv/bin/activate
-                        pip install --upgrade pip
                         pip install -r requirements.txt --timeout 60 --retries 10
-                        pip install -r ../tools/final/requirements.txt --timeout 60 --retries 10
-                        python3 -m pytest tests/test_app.py -v --junitxml=../logs/foundation-live/pytest.xml
+                        python3 -m pytest tests/test_app.py -v --junitxml=../logs/uc01/junit.xml
                     '''
                 }
             }
         }
-
-        stage('Build Image with Podman') {
-    steps {
-        dir('app') {
-            sh '''
-                set -eu
-
-                EXPECTED_SHA=$(git rev-parse HEAD)
-
-                echo "Building image from Git commit: ${EXPECTED_SHA}"
-
-                podman --cgroup-manager=cgroupfs build \
-                    --no-cache \
-                    --build-arg "COMMIT_SHA=${EXPECTED_SHA}" \
-                    -t "${FULL_IMAGE}" \
-                    -t "${LATEST_IMAGE}" \
-                    .
-
-                ACTUAL_SHA=$(podman image inspect \
-                    "${FULL_IMAGE}" \
-                    --format '{{range .Config.Env}}{{println .}}{{end}}' \
-                    | grep '^COMMIT_SHA=' \
-                    | cut -d= -f2-)
-
-                echo "Expected SHA: ${EXPECTED_SHA}"
-                echo "Image SHA:    ${ACTUAL_SHA}"
-
-                if [ "${ACTUAL_SHA}" != "${EXPECTED_SHA}" ]; then
-                    echo "ERROR: Image Git SHA mismatch"
-                    exit 1
-                fi
-
-                echo "IMAGE_SHA_VERIFIED"
-            '''
-        }
-    }
-}
-
-        stage('Push Image to GHCR') {
-    steps {
-        withCredentials([usernamePassword(
-            credentialsId: 'ghcr-credentials',
-            usernameVariable: 'GHCR_USER',
-            passwordVariable: 'GHCR_TOKEN'
-        )]) {
-            script {
-                def runGhcrOperation = { String operation, String command ->
-                    int maxAttempts = 3
-
-                    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-                        echo "${operation}: attempt ${attempt}/${maxAttempts}"
-
-                        // Each attempt uses a private temporary file.
-                        // Never store the GHCR token in the log.
-                        String logFile = sh(
-                            script: '''
-                                set +x
-                                mktemp
-                            ''',
-                            returnStdout: true
-                        ).trim()
-
-                        try {
-                            int exitCode = sh(
-                                script: """#!/bin/sh
-set +x
-{
-    ${command}
-} > '${logFile}' 2>&1
-""",
-                                returnStatus: true
-                            )
-
-                            if (exitCode == 0) {
-                                echo "${operation}: SUCCESS"
-                                return
-                            }
-
-                            String result = sh(
-                                script: """#!/bin/sh
-set +x
-if grep -Eiq 'unauthorized|authentication required|denied|forbidden|401|403|invalid username|invalid password' '${logFile}'; then
-    echo AUTH
-elif grep -Eiq 'timeout|timed out|connection reset|connection refused|temporary failure|try again|too many requests|429|500|502|503|504|internal server error|bad gateway|service unavailable|gateway timeout' '${logFile}'; then
-    echo TRANSIENT
-else
-    echo PERMANENT
-fi
-""",
-                                returnStdout: true
-                            ).trim()
-
-                            echo "${operation}: exit=${exitCode}, category=${result}"
-
-                            if (result != 'TRANSIENT') {
-                                error "${operation} failed: ${result}"
-                            }
-
-                            if (attempt == maxAttempts) {
-                                error "${operation} failed after ${maxAttempts} attempts"
-                            }
-
-                        } finally {
-                            sh(
-                                script: """#!/bin/sh
-set +x
-rm -f '${logFile}'
-""",
-                                returnStatus: true
-                            )
-                        }
-
-                        echo "${operation}: transient error, retrying in 10 seconds"
-                            sleep time: 10, unit: 'SECONDS'
-
-                    }
-                }
-
-                runGhcrOperation(
-                    'GHCR Login',
-                    '''printf '%s' "$GHCR_TOKEN" | podman login ghcr.io -u "$GHCR_USER" --password-stdin'''
-                )
-
-                runGhcrOperation(
-                    'GHCR Push (versioned)',
-                    'podman --cgroup-manager=cgroupfs push --digestfile=logs/foundation-live/publisher-digest.txt "$FULL_IMAGE"'
-                )
-
-                runGhcrOperation(
-                    'GHCR Readback (versioned)',
-                    'skopeo inspect --raw "docker://$FULL_IMAGE" > logs/foundation-live/registry-manifest.json'
-                )
-                env.IMAGE_MEDIA_TYPE = sh(
-                    script: 'app/venv/bin/python3 -m tools.final.live_release registry', returnStdout: true
-                ).trim()
-                env.IMAGE_DIGEST = readFile('logs/foundation-live/publisher-digest.txt').trim()
-
-                runGhcrOperation(
-                    'GHCR Push (latest)',
-                    'podman --cgroup-manager=cgroupfs push "$LATEST_IMAGE"'
-                )
-            }
-        }
-    }
-}
-
-        stage('Trigger CD Pipeline') {
+        stage('Build OCI candidate') {
             steps {
-                echo "Triggering CD with IMAGE_TAG=${env.BUILD_NUMBER}"
-
-                archiveArtifacts artifacts: 'logs/foundation-live/ci-evidence.json,logs/foundation-live/pytest.xml,logs/foundation-live/registry-manifest.json', fingerprint: true
-                build job: '/Production-Release/devops-cd-pipeline',
-                    parameters: [
-                        string(
-                            name: 'IMAGE_TAG',
-                            value: env.BUILD_NUMBER
-                        ),
-                        string(name: 'CI_COMMIT', value: env.SOURCE_COMMIT),
-                        string(name: 'IMAGE_DIGEST', value: env.IMAGE_DIGEST),
-                        string(name: 'IMAGE_MEDIA_TYPE', value: env.IMAGE_MEDIA_TYPE)
-                    ],
-                    wait: false
+                sh '''
+                    set -eu
+                    test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+                    podman --cgroup-manager=cgroupfs build --no-cache \
+                        --build-arg COMMIT_SHA="$SOURCE_COMMIT" -t "$CANDIDATE_IMAGE" app
+                    podman --cgroup-manager=cgroupfs save --format oci-archive \
+                        -o logs/uc01/image.tar "$CANDIDATE_IMAGE"
+                '''
+                archiveArtifacts artifacts: 'logs/uc01/image.tar,logs/uc01/junit.xml', fingerprint: true
             }
         }
-    }
-
-    post {
-        always {
-            sh 'podman logout ghcr.io || true'
+        stage('Submit candidate to the release gate') {
+            steps {
+                build job: '/Release-Gate/uc01-publish', wait: false, parameters: [
+                    string(name: 'UC01_CI_BUILD', value: env.BUILD_NUMBER),
+                    string(name: 'UC01_CI_COMMIT', value: env.SOURCE_COMMIT)
+                ]
+            }
         }
     }
 }

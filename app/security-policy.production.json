@@ -1,0 +1,22 @@
+{
+  "approval": {
+    "authority": "Project Owner",
+    "reference": "UC01-B4 — Production Policy Approval and Main CI/CD Integration",
+    "finding_aggregation": "trivy-v2-max-severity-per-vulnerability-id-v1"
+  },
+  "database_sources": [
+    "mirror.gcr.io/aquasec/trivy-db",
+    "ghcr.io/aquasecurity/trivy-db"
+  ],
+  "policy": {
+    "version": "uc01-production-v1",
+    "status": "OWNER_APPROVED",
+    "scanner": {"identity": "trivy-isolated-static", "version": "0.77.0"},
+    "database_version": "authenticated-runtime-pin-required",
+    "blocked_severities": ["HIGH", "CRITICAL"],
+    "max_database_age_seconds": 86400,
+    "max_scan_age_seconds": 1200,
+    "authorization_seconds": 900,
+    "waiver_approvers": []
+  }
+}

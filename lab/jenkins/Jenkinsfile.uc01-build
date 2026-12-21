@@ -1,0 +1,20 @@
+pipeline {
+    agent { label 'foundation-b1-isolated' }
+    options { disableConcurrentBuilds(); skipDefaultCheckout(); timeout(time: 3, unit: 'MINUTES') }
+    stages {
+        stage('Build and verify linked OCI fixture') {
+            steps {
+                deleteDir()
+                sh '''
+                    set -eu
+                    source_root=/opt/uc01-b3/source
+                    revision=$(cat "$source_root/revision")
+                    python3 "$source_root/lab/security/build_fixture.py" /opt/uc01-b3/base \
+                        "$source_root/lab/security/fixture.txt" "$revision" out
+                    tar -C out -cf fixture.oci.tar image
+                '''
+                archiveArtifacts artifacts: 'fixture.oci.tar,out/*.json,out/*.xml', fingerprint: true
+            }
+        }
+    }
+}

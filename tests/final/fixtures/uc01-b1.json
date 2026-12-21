@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "scope": "SYNTHETIC_FIXTURE",
+  "seed": "uc01-b1-v1",
+  "clock": "2026-01-15T12:00:00+00:00",
+  "source_sha": "b120010000000000000000000000000000000001",
+  "junit": "<testsuite tests=\"1\" failures=\"0\" errors=\"0\"><testcase name=\"benign\"/></testsuite>",
+  "sbom": {
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.5",
+    "version": 1,
+    "components": []
+  },
+  "finding": {
+    "id": "FIXTURE-001",
+    "severity": "HIGH"
+  }
+}

@@ -21,6 +21,8 @@ pipeline {
         string(name: 'CI_COMMIT', defaultValue: '', description: 'Commit built by Main CI')
         string(name: 'IMAGE_DIGEST', defaultValue: '', description: 'Registry manifest digest')
         string(name: 'IMAGE_MEDIA_TYPE', defaultValue: '', description: 'Registry manifest media type')
+        string(name: 'UC01_GATE_BUILD', defaultValue: '', description: 'Verified UC01 upstream build')
+        string(name: 'UC01_PERMIT', defaultValue: '', description: 'Signed immutable release authorization')
     }
 
     environment {
@@ -38,10 +40,12 @@ pipeline {
                     if (!(params.IMAGE_TAG ==~ /[1-9][0-9]*/) ||
                         !(params.CI_COMMIT ==~ /[0-9a-f]{40}/) ||
                         !(params.IMAGE_DIGEST ==~ /sha256:[0-9a-f]{64}/) ||
-                        causes.size() != 1 || causes[0].upstreamProject != 'Main-CI/devops-ci-pipeline' ||
-                        causes[0].upstreamBuild?.toString() != params.IMAGE_TAG) {
-                        error('Release parameters must match the authorized upstream Main CI run')
+                        !(params.UC01_GATE_BUILD ==~ /[1-9][0-9]*/) ||
+                        causes.size() != 1 || causes[0].upstreamProject != 'Release-Gate/uc01-publish' ||
+                        causes[0].upstreamBuild?.toString() != params.UC01_GATE_BUILD) {
+                        error('Release parameters must match the verified UC01 upstream run')
                     }
+                    sh '/opt/uc01-production/bin/verify-permit --claim'
                     env.DEPLOY_IMAGE = env.IMAGE_REPO + '@' + params.IMAGE_DIGEST
 
 def safeJobName = env.JOB_NAME
@@ -106,6 +110,7 @@ stage('Staging Release') {
     stages {
         stage('Deploy to Staging') {
             steps {
+                sh '/opt/uc01-production/bin/verify-permit'
                 withCredentials([
                     file(
                         credentialsId: 'foundation-staging-kubeconfig',
@@ -432,6 +437,7 @@ print("Staging rollback health check PASSED")
             stages {
                 stage('Deploy to Production') {
                     steps {
+                    sh '/opt/uc01-production/bin/verify-permit'
                     withCredentials([
                     file(
                         credentialsId: 'foundation-production-writer-kubeconfig',
@@ -461,6 +467,7 @@ fi
                             echo 'Production apply starting; rollback enabled'
                             sh '''
                                 set -eu
+                                /opt/uc01-production/bin/verify-permit
                                 python3 -m tools.final.live_release deploy
                                 kubectl apply -f k8s/service.yaml -n "$PRODUCTION_NS"
 

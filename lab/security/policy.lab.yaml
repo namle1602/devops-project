@@ -1,0 +1,11 @@
+version: uc01-lab-v2
+status: TEST_ONLY
+scanner:
+  identity: trivy-isolated-static
+  version: "0.77.0"
+database_version: runtime-pin-required
+blocked_severities: [HIGH, CRITICAL]
+max_database_age_seconds: 86400
+max_scan_age_seconds: 600
+authorization_seconds: 300
+waiver_approvers: [fixture-security-owner]

@@ -1,0 +1,1 @@
+UC01 benign release-gate smoke fixture
