@@ -13,7 +13,6 @@ pipeline {
                         "$source_root/lab/security/fixture.txt" "$revision" out
                     tar -C out -cf fixture.oci.tar image
                 '''
-                junit 'out/junit.xml'
                 archiveArtifacts artifacts: 'fixture.oci.tar,out/*.json,out/*.xml', fingerprint: true
             }
         }

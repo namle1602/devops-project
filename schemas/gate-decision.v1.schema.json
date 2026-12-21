@@ -20,7 +20,7 @@
       "const": 1
     },
     "scope": {
-      "const": "OFFLINE_TEST_ONLY"
+      "enum": ["OFFLINE_TEST_ONLY", "ISOLATED_LAB_TEST_ONLY"]
     },
     "outcome": {
       "enum": [

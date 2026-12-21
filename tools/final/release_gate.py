@@ -14,6 +14,12 @@ from tools.final import release_evidence as evidence
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas/gate-decision.v1.schema.json"
 QUARANTINE = "registry.example.invalid/uc01/quarantine"
 SINK = "uc01-offline-sink"
+OFFLINE_SCOPE = "OFFLINE_TEST_ONLY"
+LAB_SCOPE = "ISOLATED_LAB_TEST_ONLY"
+BOUNDARIES = {
+    OFFLINE_SCOPE: (QUARANTINE, "fixture-registry-reader", SINK),
+    LAB_SCOPE: ("127.0.0.1:19551/uc01-quarantine/fixture", "uc01-verifier", "uc01-lab-sink"),
+}
 PERMITTED = ("ALLOW", "ALLOW_WITH_EXCEPTION")
 SCAN_ERRORS = ("SCAN_BUDGET_EXCEEDED", "SCANNER_UNAVAILABLE", "SCANNER_PERMANENT_ERROR")
 
@@ -104,11 +110,12 @@ def collect_scan(scanner, retry, clock, *, proposed_seconds=120):
         return raw, None
 
 
-def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, error=None, remote=None):
+def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, error=None, remote=None,
+             scope=OFFLINE_SCOPE):
     """Evaluate immutable input evidence at a supplied clock instant."""
     now = date(at)
     decision = {
-        "schema_version": 1, "scope": "OFFLINE_TEST_ONLY", "at": at,
+        "schema_version": 1, "scope": scope, "at": at,
         "outcome": "HOLD", "reason_codes": [], "binding": None, "scan": None,
         "finding_ids": [], "waivers": [], "authorization_expires_at": None,
     }
@@ -120,7 +127,7 @@ def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, 
         if remote is None:
             require(subject == original, "ARTIFACT_MISMATCH")
         else:
-            verify_readback(remote, descriptor)
+            verify_readback(remote, descriptor, scope=scope)
             require(subject == remote["subject"], "ARTIFACT_MISMATCH")
         require(build["ci"] == descriptor["ci"] and build["source_sha"] == descriptor["source"]["commit"]
                 and build["junit_status"] == "SUCCESS" and build["subject"] == original,
@@ -128,7 +135,7 @@ def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, 
         decision["binding"] = {
             "source_sha": descriptor["source"]["commit"], "subject": subject,
             "descriptor_hash": evidence.canonical_digest(descriptor), "ci": descriptor["ci"],
-            "target": SINK, "policy_version": policy["version"],
+            "target": BOUNDARIES[scope][2], "policy_version": policy["version"],
             "policy_hash": evidence.canonical_digest(policy), "build": build["hashes"],
         }
         require(error is None, error if error in SCAN_ERRORS else "SCAN_ERROR")
@@ -194,11 +201,12 @@ def select_waivers(blocked, waivers, binding, policy, now):
     return [eligible[finding] for finding in sorted(eligible)]
 
 
-def verify_readback(readback, descriptor):
+def verify_readback(readback, descriptor, *, scope=OFFLINE_SCOPE):
     date(readback["observed_at"])
     subject = readback["subject"]
     validate("subject", subject)
-    require(subject["repository"] == QUARANTINE and readback["verifier"] == "fixture-registry-reader",
+    repository, verifier, _ = BOUNDARIES[scope]
+    require(subject["repository"] == repository and readback["verifier"] == verifier,
             "INVALID_READBACK")
     require(readback["descriptor_hash"] == evidence.canonical_digest(descriptor), "INVALID_READBACK")
     require(hash_bytes(readback["manifest_bytes"]) == subject["manifest"], "INVALID_READBACK")
@@ -221,12 +229,15 @@ def fresh_allow(decision, at):
 
 
 def authorize(initial, descriptor, readback, *, at, rescanned=None):
-    """Bind a verified mock registry observation to a fresh evaluator decision."""
-    verify_readback(readback, descriptor)
+    """Bind a verified registry observation to a fresh evaluator decision in the same scope."""
+    scope = initial["scope"]
+    _, _, sink = BOUNDARIES[scope]
+    verify_readback(readback, descriptor, scope=scope)
     if not fresh_allow(initial, at):
         return None
     old = initial["binding"]
-    require(old["descriptor_hash"] == readback["descriptor_hash"], "INVALID_READBACK")
+    require(old["descriptor_hash"] == readback["descriptor_hash"] and old["target"] == sink,
+            "INVALID_READBACK")
     observed = date(readback["observed_at"])
     require(date(initial["at"]) <= observed <= date(at), "READBACK_CLOCK_INVALID")
     local = old["subject"]
@@ -238,13 +249,14 @@ def authorize(initial, descriptor, readback, *, at, rescanned=None):
         if rescanned is None or not fresh_allow(rescanned, at):
             return None
         expected = {**old, "subject": remote}
-        require(rescanned["binding"] == expected and date(rescanned["at"]) >= date(initial["at"])
+        require(rescanned["scope"] == scope and rescanned["binding"] == expected
+                and date(rescanned["at"]) >= date(initial["at"])
                 and date(rescanned["scan"]["scanned_at"]) >= observed,
                 "RESCAN_BINDING_MISMATCH")
         effective = rescanned
-    key = evidence.canonical_digest({"source": descriptor["source"], "ci": descriptor["ci"], "sink": SINK})
+    key = evidence.canonical_digest({"source": descriptor["source"], "ci": descriptor["ci"], "sink": sink})
     return {
-        "key": key, "subject": remote.copy(), "sink": SINK, "descriptor_hash": old["descriptor_hash"],
+        "key": key, "subject": remote.copy(), "sink": sink, "descriptor_hash": old["descriptor_hash"],
         "decision_hash": evidence.canonical_digest(effective), "at": at,
         "expires_at": effective["authorization_expires_at"],
     }

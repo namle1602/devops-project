@@ -5,7 +5,7 @@ from contextlib import closing
 
 from tools.final import release_evidence as evidence
 from tools.final.release_gate import (
-    QUARANTINE, SINK, date, fresh_allow, hash_bytes, require, verify_readback,
+    BOUNDARIES, OFFLINE_SCOPE, QUARANTINE, SINK, date, fresh_allow, hash_bytes, require, verify_readback,
 )
 
 
@@ -58,8 +58,9 @@ class MockSink:
 
 
 class DispatchReplay:
-    def __init__(self, path):
+    def __init__(self, path, *, scope=OFFLINE_SCOPE):
         self.path = path
+        self.scope = scope
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS submissions (
                 key TEXT PRIMARY KEY, authorization TEXT NOT NULL, state TEXT NOT NULL, receipt TEXT
@@ -68,10 +69,11 @@ class DispatchReplay:
     def dispatch(self, authorization, descriptor, readback, send, *, at):
         if authorization is None:
             return {"state": "HOLD", "reason": "NO_AUTHORIZATION"}
-        verify_readback(readback, descriptor)
-        require(authorization["sink"] == SINK and authorization["subject"] == readback["subject"]
+        _, _, sink = BOUNDARIES[self.scope]
+        verify_readback(readback, descriptor, scope=self.scope)
+        require(authorization["sink"] == sink and authorization["subject"] == readback["subject"]
                 and authorization["descriptor_hash"] == readback["descriptor_hash"], "DISPATCH_BINDING_MISMATCH")
-        key = evidence.canonical_digest({"source": descriptor["source"], "ci": descriptor["ci"], "sink": SINK})
+        key = evidence.canonical_digest({"source": descriptor["source"], "ci": descriptor["ci"], "sink": sink})
         require(authorization["key"] == key, "DISPATCH_KEY_MISMATCH")
         if not date(authorization["at"]) <= date(at) < date(authorization["expires_at"]):
             return {"state": "HOLD", "reason": "AUTHORIZATION_EXPIRED"}
@@ -89,7 +91,7 @@ class DispatchReplay:
                 return {"state": "HOLD", "reason": "ACK_UNKNOWN" if state != "DISPATCHED" else "KEY_ALREADY_USED"}
         try:
             receipt = send(authorization)
-            valid = (isinstance(receipt, dict) and receipt.get("key") == key and receipt.get("sink") == SINK
+            valid = (isinstance(receipt, dict) and receipt.get("key") == key and receipt.get("sink") == sink
                      and receipt.get("subject") == readback["subject"] and receipt.get("authorization_hash") == bound
                      and isinstance(receipt.get("receipt_id"), str) and bool(receipt["receipt_id"].strip()))
         except Exception:
