@@ -57,3 +57,12 @@ Fixture là push tổng hợp dùng SHA tham chiếu F1. Chạy lại với cùn
 7. **Rollback.** Dừng cấp claim webhook tới Main CI, giữ audit và các claim chưa rõ, đối chiếu Git SHA đã được Jenkins chấp nhận. Khôi phục cấu hình Poll SCM đã ghi nhận và xác minh chỉ có một nguồn dispatch active. Quyết định requeue cho từng event chưa xác minh sau đối soát, tránh gửi lại theo timer.
 
 Các bước triển khai live vẫn chờ duyệt. Kiểm thử đã làm ở F3 dùng loopback, SQLite và Python mock sink.
+
+## Tuyến live Batch 2
+
+GitHub POST payload JSON đã ký SHA-256 đến đúng `/github-webhook/` qua HTTPS. Nginx trên vm-k3s chuyển path này đến bridge loopback. Bridge xác minh chữ ký, từ chối payload lỗi, lọc repo/ref, giữ delivery ID và chuyển nguyên payload hợp lệ đến Jenkins qua mạng private. GitHub Branch Source tiếp tục quyết định PR revision cần checkout. GitHub push trigger của Main CI tiếp tục sử dụng GitSCM và branch `main`. UI, API và các endpoint quản trị Jenkins không thuộc tuyến public.
+
+- `push` ngoài `main` trả trạng thái bỏ qua. Một push `main` được theo dõi theo repository/ref/SHA. Redelivery cùng ID và delivery mới cho cùng key đã nhận thành công đều không gửi lại Jenkins.
+- Receipt `NATIVE_ACK` xác nhận Jenkins đã nhận HTTP, không thay cho build receipt. Đối chiếu delivery ID, SHA và cause trong Jenkins để xác nhận build thực tế. Nếu nhận `ACK_UNKNOWN`, đối chiếu queue, build và SHA trước khi quyết định xử lý lại; không tự gửi lại khi trạng thái còn mơ hồ.
+- Cấu hình triển khai nằm trong `ops/webhook`. Bridge yêu cầu secret file ở ngoài repo, dùng systemd credential, giữ SQLite riêng và chỉ lắng nghe loopback. Secret Jenkins ở scope SYSTEM. Nginx giữ giới hạn kích thước 1 MiB và ghi log delivery ID, loại event và HTTP status.
+- Khi rollback, giữ dữ liệu receipt, sao lưu cấu hình trạng thái hiện tại, bỏ route riêng và kiểm tra cú pháp Nginx trước reload. Tắt webhook hoặc native push trigger tương ứng, phục hồi Poll SCM/periodic indexing theo backup và đối chiếu SHA đang chờ. Giữ phê duyệt thủ công Production.
