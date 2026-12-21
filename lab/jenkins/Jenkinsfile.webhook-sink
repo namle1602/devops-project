@@ -1,0 +1,32 @@
+// Optional isolated lab sink. F3 local uses the Python mock sink.
+pipeline {
+    agent { label 'f3-isolated-lab' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+    }
+    parameters {
+        string(name: 'DELIVERY_ID', defaultValue: '', description: 'GitHub delivery UUID')
+        string(name: 'COMMIT_SHA', defaultValue: '', description: 'Commit observed by the relay')
+        string(name: 'EVENT_KEY', defaultValue: '', description: 'Relay idempotency key')
+    }
+    stages {
+        stage('Mock receipt') {
+            steps {
+                script {
+                    if (!(params.DELIVERY_ID ==~ /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/) ||
+                        !(params.COMMIT_SHA ==~ /[0-9a-f]{40}/) ||
+                        !(params.EVENT_KEY ==~ /sha256:[0-9a-f]{64}/)) {
+                        error('Invalid mock receipt fields')
+                    }
+                    writeFile file: 'f3-mock-receipt.txt',
+                              text: 'delivery_id=' + params.DELIVERY_ID + '\n' +
+                                    'commit=' + params.COMMIT_SHA + '\n' +
+                                    'event_key=' + params.EVENT_KEY + '\n' +
+                                    'mock_build=' + env.BUILD_TAG + '\n'
+                    archiveArtifacts artifacts: 'f3-mock-receipt.txt'
+                }
+            }
+        }
+    }
+}

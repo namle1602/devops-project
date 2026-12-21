@@ -1,0 +1,194 @@
+{
+  "descriptor": {
+    "schema_version": 1,
+    "version": "36",
+    "source": {
+      "repository": "namle1602/devops-project",
+      "ref": "refs/heads/main",
+      "commit": "971eb85bf10112e536a99b6661fa373123347be6"
+    },
+    "ci": {
+      "job": "CI/devops-ci-pipeline",
+      "build": 36
+    },
+    "cd": {
+      "job": "CD/devops-cd-pipeline",
+      "build": 28
+    },
+    "artifact": {
+      "repository": "ghcr.io/namle1602/devops-flask-app",
+      "tag": "36",
+      "digest": "sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a",
+      "media_type": "application/vnd.oci.image.manifest.v1+json"
+    },
+    "targets": [
+      {
+        "environment": "staging",
+        "namespace": "devops-staging",
+        "release_id": "cd-devops-cd-pipeline-28"
+      },
+      {
+        "environment": "production",
+        "namespace": "devops-project",
+        "release_id": "cd-devops-cd-pipeline-28-production"
+      }
+    ]
+  },
+  "history_evidence": {
+    "reference": "E1-PIPE-001-R02",
+    "source": "Kubernetes release audit",
+    "kind": "operator_transcription",
+    "scope": "runtime_snapshot",
+    "captured_at": "2026-12-01T14:45:12Z"
+  },
+  "events": [
+    {
+      "schema_version": 1,
+      "event_id": "v36-ci-36",
+      "event_type": "ci_run",
+      "evidence": {
+        "reference": "E1-PIPE-001-R01",
+        "source": "Jenkins Stage View and console excerpts",
+        "kind": "operator_transcription",
+        "scope": "historical_execution"
+      },
+      "data": {
+        "job": "CI/devops-ci-pipeline",
+        "build": 36,
+        "commit": "971eb85bf10112e536a99b6661fa373123347be6",
+        "status": "SUCCESS",
+        "tests_passed": 9
+      }
+    },
+    {
+      "schema_version": 1,
+      "event_id": "v36-cd-28",
+      "event_type": "cd_run",
+      "evidence": {
+        "reference": "E1-PIPE-001-R01",
+        "source": "Jenkins Stage View and console excerpts",
+        "kind": "operator_transcription",
+        "scope": "historical_execution"
+      },
+      "data": {
+        "job": "CD/devops-cd-pipeline",
+        "build": 28,
+        "commit": "971eb85bf10112e536a99b6661fa373123347be6",
+        "upstream": {
+          "job": "CI/devops-ci-pipeline",
+          "build": 36
+        },
+        "image_tag": "36",
+        "jenkins_status": "SUCCESS",
+        "release_status": "SUCCESS"
+      }
+    },
+    {
+      "schema_version": 1,
+      "event_id": "v36-registry",
+      "event_type": "registry_observation",
+      "evidence": {
+        "reference": "E1-ARTIFACT-001-R01",
+        "source": "GHCR registry metadata",
+        "kind": "operator_transcription",
+        "scope": "registry_observation"
+      },
+      "data": {
+        "repository": "ghcr.io/namle1602/devops-flask-app",
+        "tag": "36",
+        "digest": "sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a",
+        "media_type": "application/vnd.oci.image.manifest.v1+json"
+      }
+    },
+    {
+      "schema_version": 1,
+      "event_id": "v36-staging",
+      "event_type": "rollout_observation",
+      "evidence": {
+        "reference": "E1-PIPE-001-R02",
+        "source": "Kubernetes release audit",
+        "kind": "operator_transcription",
+        "scope": "runtime_snapshot",
+        "captured_at": "2026-12-01T14:45:12Z"
+      },
+      "data": {
+        "environment": "staging",
+        "namespace": "devops-staging",
+        "release_id": "cd-devops-cd-pipeline-28",
+        "image": "ghcr.io/namle1602/devops-flask-app:36",
+        "generation": 12,
+        "observed_generation": 12,
+        "desired": 1,
+        "ready": 1,
+        "updated": 1,
+        "available": 1,
+        "pods": [
+          {
+            "uid": "e55b7805-cae6-4b53-a2dc-b665a64c404c",
+            "image_id": "ghcr.io/namle1602/devops-flask-app@sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a",
+            "ready": true
+          }
+        ]
+      }
+    },
+    {
+      "schema_version": 1,
+      "event_id": "v36-production",
+      "event_type": "rollout_observation",
+      "evidence": {
+        "reference": "E1-PIPE-001-R02",
+        "source": "Kubernetes release audit",
+        "kind": "operator_transcription",
+        "scope": "runtime_snapshot",
+        "captured_at": "2026-12-01T14:45:12Z"
+      },
+      "data": {
+        "environment": "production",
+        "namespace": "devops-project",
+        "release_id": "cd-devops-cd-pipeline-28-production",
+        "image": "ghcr.io/namle1602/devops-flask-app:36",
+        "generation": 11,
+        "observed_generation": 11,
+        "desired": 2,
+        "ready": 2,
+        "updated": 2,
+        "available": 2,
+        "pods": [
+          {
+            "uid": "af496b7a-c157-4e80-930e-f16a3cbba73a",
+            "image_id": "ghcr.io/namle1602/devops-flask-app@sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a",
+            "ready": true
+          },
+          {
+            "uid": "f6830f6c-665e-4ac9-b7db-0cddff26529e",
+            "image_id": "ghcr.io/namle1602/devops-flask-app@sha256:94456874c6b2af09d9f2db170071225e27becea8f39b894a00922400b20c9e7a",
+            "ready": true
+          }
+        ],
+        "endpoint_pod_uids": [
+          "af496b7a-c157-4e80-930e-f16a3cbba73a",
+          "f6830f6c-665e-4ac9-b7db-0cddff26529e"
+        ]
+      }
+    },
+    {
+      "schema_version": 1,
+      "event_id": "v36-recorder",
+      "event_type": "recorder_result",
+      "evidence": {
+        "reference": "E1-PIPE-001-R01",
+        "source": "Jenkins Stage View and console excerpts",
+        "kind": "operator_transcription",
+        "scope": "historical_execution"
+      },
+      "data": {
+        "environment": "production",
+        "namespace": "devops-project",
+        "release_id": "cd-devops-cd-pipeline-28-production",
+        "cd_build": 28,
+        "stage_status": "SUCCESS",
+        "recording_status": "SUCCESS"
+      }
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:devops-project:release-descriptor:v1",
+  "title": "Release descriptor v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "version",
+    "source",
+    "ci",
+    "cd",
+    "artifact",
+    "targets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "version": {
+      "$ref": "#/$defs/text"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "ref",
+        "commit"
+      ],
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/text"
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^refs/[^\\s]+$"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit"
+        }
+      }
+    },
+    "ci": {
+      "$ref": "#/$defs/build_ref"
+    },
+    "cd": {
+      "$ref": "#/$defs/build_ref"
+    },
+    "artifact": {
+      "$ref": "#/$defs/artifact"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "build": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "namespace": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "job": {
+      "$ref": "#/$defs/text"
+    },
+    "env": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "image_repository": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.:-]*/[a-z0-9][a-z0-9._/-]*$"
+    },
+    "tag": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+    },
+    "build_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job",
+        "build"
+      ],
+      "properties": {
+        "job": {
+          "$ref": "#/$defs/job"
+        },
+        "build": {
+          "$ref": "#/$defs/build"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference",
+        "source",
+        "kind",
+        "scope"
+      ],
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/text"
+        },
+        "source": {
+          "$ref": "#/$defs/text"
+        },
+        "kind": {
+          "enum": [
+            "operator_transcription",
+            "saved_output",
+            "historical_log",
+            "local_fixture"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "historical_execution",
+            "registry_observation",
+            "runtime_snapshot",
+            "synthetic_fixture"
+          ]
+        },
+        "captured_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "environment",
+        "namespace",
+        "release_id"
+      ],
+      "properties": {
+        "environment": {
+          "$ref": "#/$defs/env"
+        },
+        "namespace": {
+          "$ref": "#/$defs/namespace"
+        },
+        "release_id": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "platform_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digest",
+        "os",
+        "architecture",
+        "source",
+        "evidence"
+      ],
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "os": {
+          "$ref": "#/$defs/text"
+        },
+        "architecture": {
+          "$ref": "#/$defs/text"
+        },
+        "variant": {
+          "$ref": "#/$defs/text"
+        },
+        "source": {
+          "enum": [
+            "image_config",
+            "image_index_entry"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "tag",
+        "digest",
+        "media_type"
+      ],
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/image_repository"
+        },
+        "tag": {
+          "$ref": "#/$defs/tag"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "media_type": {
+          "enum": [
+            "application/vnd.oci.image.manifest.v1+json",
+            "application/vnd.oci.image.index.v1+json",
+            "application/vnd.docker.distribution.manifest.v2+json",
+            "application/vnd.docker.distribution.manifest.list.v2+json"
+          ]
+        },
+        "platform_manifest": {
+          "$ref": "#/$defs/platform_manifest"
+        }
+      }
+    }
+  }
+}

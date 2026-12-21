@@ -1,0 +1,31 @@
+// The approved I1 PR sink records event identity from trusted lab code.
+pipeline {
+    agent { label 'f3-isolated-lab' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        disableRestartFromStage()
+    }
+    parameters {
+        string(name: 'DELIVERY_ID', defaultValue: '', description: 'GitHub delivery UUID')
+        string(name: 'EVENT_KEY', defaultValue: '', description: 'Relay revision key')
+        string(name: 'PR_NUMBER', defaultValue: '', description: 'PR number')
+        string(name: 'PR_ACTION', defaultValue: '', description: 'Accepted PR action')
+        string(name: 'HEAD_SHA', defaultValue: '', description: 'Head SHA observed by the relay')
+        string(name: 'BASE_SHA', defaultValue: '', description: 'Base SHA observed by the relay')
+    }
+    stages {
+        stage('PR delivery receipt') {
+            steps {
+                deleteDir()
+                checkout scm
+                sh '''
+                    set -eu
+                    git rev-parse HEAD
+                    python3 -m tools.final.webhook_lab receipt
+                '''
+                archiveArtifacts artifacts: 'logs/i1-pr-receipt.json'
+            }
+        }
+    }
+}

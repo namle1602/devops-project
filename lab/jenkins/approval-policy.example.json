@@ -1,0 +1,4 @@
+{
+  "allowed_actors": ["f2-lab-approver"],
+  "ttl_seconds": 300
+}
