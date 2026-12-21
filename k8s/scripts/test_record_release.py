@@ -2,21 +2,28 @@
 import importlib.util
 import json
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+
+from tools.final.release_evidence import canonical_digest
 
 
 SCRIPT_PATH = Path(__file__).with_name("record_release.py")
 
 TEST_ENV = {
     "PRODUCTION_NS": "devops-project",
-    "DEPLOY_IMAGE": "ghcr.io/namle1602/devops-flask-app:33",
+    "IMAGE_REPO": "ghcr.io/namle1602/devops-flask-app",
+    "IMAGE_DIGEST": "sha256:" + "b" * 64,
     "IMAGE_TAG": "33",
     "PRODUCTION_RELEASE_ID": "cd-test-33-production",
     "BUILD_NUMBER": "25",
+    "JOB_NAME": "Production-Release/devops-cd-pipeline",
     "PRODUCTION_INFO_URL": "https://example.test/api/info",
+    "CI_COMMIT": "a" * 40,
 }
+TEST_ENV["DEPLOY_IMAGE"] = f"{TEST_ENV['IMAGE_REPO']}@{TEST_ENV['IMAGE_DIGEST']}"
 
 TEST_SHA = "a" * 40
 
@@ -35,7 +42,75 @@ def load_script():
 class TestRecordRelease(unittest.TestCase):
 
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, TEST_ENV))
         self.script = load_script()
+        self.script.EVIDENCE_DIR = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        run = {"job": TEST_ENV["JOB_NAME"], "build": 25}
+        target = {"environment": "production", "namespace": TEST_ENV["PRODUCTION_NS"],
+                  "release_id": TEST_ENV["PRODUCTION_RELEASE_ID"]}
+        descriptor = {
+            "version": "33",
+            "source": {"commit": TEST_SHA},
+            "ci": {"job": "Main-CI/devops-ci-pipeline", "build": 33},
+            "cd": run,
+            "targets": [target],
+            "artifact": {"repository": TEST_ENV["IMAGE_REPO"], "digest": TEST_ENV["IMAGE_DIGEST"]},
+        }
+        binding = {
+            "descriptor_digest": canonical_digest(descriptor),
+            "image_digest": TEST_ENV["IMAGE_DIGEST"],
+            "registry_digest": TEST_ENV["IMAGE_DIGEST"],
+            "image_repository": TEST_ENV["IMAGE_REPO"],
+            "jenkins_run": run,
+            "source_commit": TEST_SHA,
+            "target": target,
+        }
+        self.documents = {
+            "descriptor.json": descriptor,
+            "request.json": {"binding": binding, "at": "2026-12-21T01:10:00+00:00",
+                             "expires_at": "2026-12-21T01:15:00+00:00"},
+            "decision.json": {"decision": "APPROVED", "actor": "approved-user",
+                              "binding": binding, "at": "2026-12-21T01:12:33+00:00"},
+            "write-attempt.json": {"actor": "approved-user", "target": target,
+                                   "at": "2026-12-21T01:12:36+00:00"},
+        }
+        self.write_evidence()
+
+    def write_evidence(self):
+        for name, document in self.documents.items():
+            (self.script.EVIDENCE_DIR / name).write_text(json.dumps(document), encoding="utf-8")
+
+    def test_unverified_approval_cannot_update_history(self):
+        cases = (
+            {"decision": "DENIED"},
+            {"actor": ""},
+            {"actor": "different-user"},
+            {"binding": {}},
+            {"at": "2026-12-21T01:16:00+00:00"},
+        )
+        original_decision = self.documents["decision.json"]
+        for update in cases:
+            with self.subTest(update=update), patch.object(self.script, "kubectl") as read_configmap:
+                self.documents["decision.json"] = {**original_decision, **update}
+                self.write_evidence()
+                with self.assertRaisesRegex(RuntimeError, "approval|approved"):
+                    self.script.record_release(TEST_SHA)
+                read_configmap.assert_not_called()
+
+    def test_approval_for_different_descriptor_cannot_update_history(self):
+        self.documents["descriptor.json"]["ci"]["job"] = "some-other-job"
+        self.write_evidence()
+        with patch.object(self.script, "kubectl") as read_configmap:
+            with self.assertRaisesRegex(RuntimeError, "Recorder identity differs"):
+                self.script.record_release(TEST_SHA)
+            read_configmap.assert_not_called()
+
+    def test_missing_decision_cannot_update_history(self):
+        (self.script.EVIDENCE_DIR / "decision.json").unlink()
+        with patch.object(self.script, "kubectl") as read_configmap:
+            with self.assertRaises(FileNotFoundError):
+                self.script.record_release(TEST_SHA)
+            read_configmap.assert_not_called()
 
     def test_record_new_release(self):
         history = {
@@ -173,9 +248,13 @@ class TestRecordRelease(unittest.TestCase):
                 self.script.record_release(TEST_SHA)
 
     def test_recorded_json_content(self):
+        legacy = {
+            "version": "32", "commit": "c" * 40,
+            "release_id": "cd-test-32-production", "cd_build": 24,
+        }
         history = {
             "schema_version": 1,
-            "releases": [],
+            "releases": [legacy],
         }
 
         configmap = {
@@ -223,7 +302,7 @@ class TestRecordRelease(unittest.TestCase):
         self.assertEqual(release["commit"], TEST_SHA)
         self.assertEqual(
             release["image"],
-            "ghcr.io/namle1602/devops-flask-app:33"
+            TEST_ENV["DEPLOY_IMAGE"]
         )
         self.assertEqual(
             release["release_id"],
@@ -232,6 +311,8 @@ class TestRecordRelease(unittest.TestCase):
         self.assertEqual(release["cd_build"], 25)
         self.assertEqual(release["status"], "success")
         self.assertIsNotNone(release["deployed_at"])
+        self.assertEqual(release["approval_actor"], "approved-user")
+        self.assertEqual(saved_history["releases"][1:], [legacy])
 
 
     def test_configmap_conflict_retries(self):
