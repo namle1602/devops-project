@@ -84,6 +84,40 @@ def f():
     return Fixture()
 
 
+def test_lab_authorization_rejects_offline_readback(f, tmp_path):
+    decision = gate.evaluate(f.descriptor, f.subject, f.build, packet(f.report), f.policy,
+                             at=NOW, scope=gate.LAB_SCOPE)
+    mock_registry, key = f.publish(f.evaluate())
+    mock_readback = mock_registry.readback(key)
+    with pytest.raises(gate.Rejected, match="INVALID_READBACK"):
+        gate.authorize(decision, f.descriptor, mock_readback, at=plus(1))
+
+    repository, verifier, sink = gate.BOUNDARIES[gate.LAB_SCOPE]
+    lab_readback = {**mock_readback, "verifier": verifier,
+                    "subject": {**mock_readback["subject"], "repository": repository}}
+    authorization = gate.authorize(decision, f.descriptor, lab_readback, at=plus(1))
+    assert authorization["sink"] == sink
+    with pytest.raises(gate.Rejected, match="INVALID_READBACK"):
+        DispatchReplay(tmp_path / "offline.sqlite").dispatch(
+            authorization, f.descriptor, lab_readback, lambda _: None, at=plus(2))
+
+
+def test_lab_database_freshness_boundary(f):
+    policy = yaml.safe_load((ROOT / "lab/security/policy.lab.yaml").read_text())
+    assert policy["status"] == "TEST_ONLY"
+    assert policy["blocked_severities"] == ["HIGH", "CRITICAL"]
+    policy.update(scanner=f.report["scanner"], database_version=f.report["database"]["version"])
+    elapsed = policy["max_database_age_seconds"]
+    assert elapsed == 86400
+    f.report["database"]["updated_at"] = plus(-elapsed + 1)
+    decision = gate.evaluate(f.descriptor, f.subject, f.build, packet(f.report), policy, at=NOW)
+    assert decision["outcome"] == "ALLOW"
+    assert decision["authorization_expires_at"] == plus(1)
+    decision = gate.evaluate(f.descriptor, f.subject, f.build, packet(f.report), policy, at=plus(2))
+    assert decision["outcome"] == "HOLD"
+    assert decision["reason_codes"] == ["DATABASE_STALE"]
+
+
 def test_a01_positive_authorization_replay_and_receipt(f, tmp_path):
     initial = f.evaluate()
     assert initial == f.evaluate()

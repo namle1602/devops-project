@@ -75,7 +75,7 @@ def prepare(root, scan_root, source_descriptor, ci_build, policy_path, at):
     return descriptor, policy, build, scan
 
 
-def assess(case, descriptor, policy, build, report, output):
+def assess(case, descriptor, policy, build, report, output, *, transient_evidence=None):
     at = now()
     error = None
     waivers = []
@@ -86,21 +86,15 @@ def assess(case, descriptor, policy, build, report, output):
     if case == "stale":
         at = max(gate.date(at), gate.date(report["database"]["updated_at"]) + timedelta(seconds=86401)).isoformat()
     if case == "transient":
-        attempts = []
-
-        def unavailable():
-            start = time.monotonic()
-            result = subprocess.run(["/usr/bin/systemctl", "is-active", "uc01-fixture-unavailable.service"],
-                                    capture_output=True, timeout=4)
-            attempts.append({"exit": result.returncode, "elapsed_seconds": time.monotonic() - start})
-            if result.returncode != 0:
-                raise gate.ScannerUnavailable()
-            raise ValueError("fixture service unexpectedly active")
-
-        raw, error = gate.collect_scan(unavailable, lambda: time.sleep(1), time.monotonic)
-        gate.require(raw is None and error == "SCANNER_UNAVAILABLE" and len(attempts) == 2,
+        gate.require(transient_evidence is not None, "TRANSIENT_EVIDENCE_MISSING")
+        timing = json.loads(transient_evidence.read_bytes())
+        error = timing["error"]
+        gate.require(error == "SCANNER_UNAVAILABLE" and timing["controlled_timeout"] is True
+                     and timing["elapsed_seconds"] <= 120
+                     and [attempt["result"] for attempt in timing["attempts"]]
+                     == ["transient_timeout", "transient_timeout"],
                      "TRANSIENT_FIXTURE_MISMATCH")
-        write(output / "scan-attempts.json", attempts)
+        write(output / "scan-attempts.json", timing)
     if case in ("expired-waiver", "valid-waiver"):
         offset = -1 if case == "expired-waiver" else 180
         waivers = [{"id": f"uc01-lab-{case}", "finding": FINDING, "approver": "fixture-security-owner",
@@ -188,6 +182,7 @@ if __name__ == "__main__":
     p.add_argument("output", type=Path)
     p.add_argument("--source-descriptor", type=Path)
     p.add_argument("--ci-build", type=int)
+    p.add_argument("--transient-evidence", type=Path)
     p.add_argument("--policy", type=Path, required=True)
     endpoint = commands.add_parser("finish")
     endpoint.add_argument("output", type=Path)
@@ -200,7 +195,7 @@ if __name__ == "__main__":
         d, p, b, r = prepare(args.source, args.scan, args.source_descriptor, args.ci_build, args.policy, now())
         for name, data in (("descriptor", d), ("policy", p), ("build", b)):
             write(args.output / (name + ".json"), data)
-        result = assess(args.case, d, p, b, r, args.output)
+        result = assess(args.case, d, p, b, r, args.output, transient_evidence=args.transient_evidence)
         write(args.output / "decision.json", result)
         print(json.dumps({"outcome": result["outcome"], "reason": result["reason_codes"],
                           "findings": len(result["finding_ids"])}))
