@@ -11,7 +11,7 @@ from tools.final import approval, release_evidence as evidence
 
 
 ROOT = Path("logs/foundation-live")
-CI_JOB = "CI/devops-ci-pipeline"
+CI_JOB = "Main-CI/devops-ci-pipeline"
 IMAGE = "ghcr.io/namle1602/devops-flask-app"
 LAB_IMAGE = "localhost/foundation-b1/flask"
 LAB_MANIFEST = "sha256:523cf20e67adbe4361d1ea710dcd679473bfe09dba93ae13c7ddd16d8ffe4fdf"

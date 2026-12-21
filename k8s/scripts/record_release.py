@@ -147,7 +147,7 @@ def record_release(commit):
     if os.environ.get("CI_COMMIT"):
         if commit != os.environ["CI_COMMIT"] or IMAGE != f"{os.environ['IMAGE_REPO']}@{os.environ['IMAGE_DIGEST']}":
             raise RuntimeError("Recorder identity differs from approved release")
-        release.update(ci_job="CI/devops-ci-pipeline", ci_build=int(VERSION),
+        release.update(ci_job="Main-CI/devops-ci-pipeline", ci_build=int(VERSION),
                        image_digest=os.environ["IMAGE_DIGEST"])
 
     for attempt in range(3):

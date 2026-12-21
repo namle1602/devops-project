@@ -22,8 +22,10 @@ def gate(tmp_path, monkeypatch):
     monkeypatch.setenv("DEVOPS_PRODUCTION_APPROVERS", "release-owner")
     monkeypatch.setenv("FOUNDATION_ACTOR", "release-owner")
     monkeypatch.setenv("FOUNDATION_DECISION", "approve")
-    run = {"job": "CD/devops-cd-pipeline", "build": 28}
+    run = {"job": "Production-Release/devops-cd-pipeline", "build": 1}
     context = approval.demo_context(run)
+    context["descriptor"]["ci"]["job"] = live.CI_JOB
+    context["descriptor"]["cd"] = run
     template = {"unchanged": True}
     monkeypatch.setattr(live, "target_state", lambda: (context["target_state"], template))
     live.put("descriptor.json", context["descriptor"])

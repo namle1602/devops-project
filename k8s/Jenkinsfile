@@ -38,7 +38,7 @@ pipeline {
                     if (!(params.IMAGE_TAG ==~ /[1-9][0-9]*/) ||
                         !(params.CI_COMMIT ==~ /[0-9a-f]{40}/) ||
                         !(params.IMAGE_DIGEST ==~ /sha256:[0-9a-f]{64}/) ||
-                        causes.size() != 1 || causes[0].upstreamProject != 'CI/devops-ci-pipeline' ||
+                        causes.size() != 1 || causes[0].upstreamProject != 'Main-CI/devops-ci-pipeline' ||
                         causes[0].upstreamBuild?.toString() != params.IMAGE_TAG) {
                         error('Release parameters must match the authorized upstream Main CI run')
                     }
