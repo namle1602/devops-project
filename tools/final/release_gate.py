@@ -150,7 +150,6 @@ def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, 
         require(now - updated <= timedelta(seconds=policy["max_database_age_seconds"]), "DATABASE_STALE")
         require(now - scanned <= timedelta(seconds=policy["max_scan_age_seconds"]), "SCAN_STALE")
         findings = report["findings"]
-        require(all(item["severity"] != "UNKNOWN" for item in findings), "FINDING_SEVERITY_UNKNOWN")
         ids = sorted(item["id"] for item in findings)
         require(len(ids) == len(set(ids)), "DUPLICATE_FINDING")
         decision["finding_ids"] = ids
@@ -159,6 +158,7 @@ def evaluate(descriptor, subject, build, raw_report, policy, waivers=(), *, at, 
         if len(accepted) != len(blocked):
             decision.update(outcome="BLOCK", reason_codes=["POLICY_FINDING"])
         else:
+            require(all(item["severity"] != "UNKNOWN" for item in findings), "FINDING_SEVERITY_UNKNOWN")
             expiry = min(now + timedelta(seconds=policy["authorization_seconds"]),
                          updated + timedelta(seconds=policy["max_database_age_seconds"]),
                          scanned + timedelta(seconds=policy["max_scan_age_seconds"]),

@@ -39,3 +39,16 @@ python -m pytest -q -p no:cacheprovider app/tests k8s/scripts/test_record_releas
 ```
 
 Fixture `tests/final/fixtures/uc01-b1.json` có seed, mock clock, source SHA, JUnit/SBOM và finding tổng hợp. Test xây manifest bytes xác định. Không có artifact chứa mã gây hại. A01 kiểm local/mock/replay; A02 chỉ kiểm offline fixture; A03 kiểm fixture và mock clock. AP-A1/A2/A3 live vẫn chờ runner/ACL, quarantine/sink + audit, scanner/DB pin + archive được duyệt.
+
+## Replay bằng chứng scanner thật của B2
+
+Runner Trivy đọc OCI layout chỉ đọc, giữ nguyên bytes của manifest. Adapter kiểm schema report, phiên bản Trivy, OCI manifest và platform, image config digest có mặt trong cả report và CycloneDX, và ít nhất một test JUnit thành công. Report thô và bản chuẩn hóa có hash riêng. Ưu tiên finding vi phạm policy khi có cả finding đã phân loại và finding UNKNOWN. Nếu finding UNKNOWN là điều kiện còn lại có thể mở release, evaluator trả HOLD.
+
+Từ worktree, dùng bundle `UC01-B2-STATIC` và descriptor trong hồ sơ Foundation. Cột thời điểm dưới đây tái lập lần đánh giá lịch sử trong cửa sổ DB còn đủ mới.
+
+```powershell
+$evidence = 'D:/Codex-Workspace/devops-final-revalidation/evidence'
+python -m tools.final.trivy_gate_adapter "$evidence/UC01-B2-STATIC" "$evidence/B3-V42/cd4-descriptor.json" --at 2026-12-21T11:58:32.694460+00:00
+```
+
+Mong đợi `BLOCK / POLICY_FINDING`. Dùng `2026-12-21T12:09:10+00:00` để tái lập `HOLD / DATABASE_STALE`. Cả hai lệnh chỉ đọc file và in decision; `--at` dành cho tái lập bằng chứng. Runner lab khi được đưa vào Jenkins phải lấy UTC thực tế, kiểm tra DB và khóa nguồn report trước khi cấp quyền ghi registry. Adapter này hỗ trợ OCI/Docker single-platform manifest; nguồn là index phải được pin platform trước và ghi lại index gốc. Nó không tạo authorization, publish hoặc gọi Jenkins.
