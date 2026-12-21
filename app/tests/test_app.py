@@ -122,6 +122,3 @@ def test_dashboard_release_history_integration(client):
     assert b'id="release-history"' in response.data
     assert b'fetch("/api/releases")' in response.data
     assert b"loadReleaseHistory" in response.data
-
-def test_batch2_expected_failure():
-    assert False, "Intentional failure for the Batch 2 required-check acceptance test"
