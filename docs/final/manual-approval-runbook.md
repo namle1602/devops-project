@@ -41,3 +41,31 @@ $env:F2_INPUT_DECISION = 'approve'
 - Thu `audit.json` và `mock-sink.jsonl` cho approve/reject/timeout, actor ngoài policy và replay. Thử drift bằng fixture/harness lab trước khi kết nối nguồn thật. Với tích hợp CD sau này, lấy Staging evidence cùng run và đọc mới target state ngay trước khi claim, bảo vệ nơi lưu state/audit và ràng buộc UID/revision ở phía writer để tránh thay đổi giữa lần đọc và ghi. Dữ liệu lab hiện tại mô phỏng lần đọc lại bằng file JSON.
 
 Kết quả từ pytest và CLI là local/mock. Jenkinsfile được chuẩn bị cho lab riêng, chưa có kết quả chạy trên Jenkins runtime hoặc quyền thay đổi Main CD.
+
+
+## Live Production Approval - Operator Notes
+
+The Jenkins Input Step records the operator who submits the decision.
+The console message "Approved by" does not necessarily mean that
+Production deployment has been authorized.
+
+The actual authorization depends on the DECISION parameter:
+
+- approve: continue only after approval policy and release
+  preconditions have been revalidated.
+- reject: stop the release before Production deployment.
+- timeout: stop promotion when the approval request expires.
+
+A rejected release may finish with Jenkins build result FAILURE.
+This is expected when the approval gate denies promotion.
+
+For a rejected release, verify that the Production deployment,
+Istio configuration, Production smoke test and release recording
+stages are skipped. Confirm that the existing Production image
+digest and Release History remain unchanged.
+
+Do not replay an already processed release solely to bypass an
+expired or rejected approval decision.
+
+These live operational checks are separate from the historical
+local and lab-only F2 test results.
