@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uc02-fixture
+  namespace: uc02-monitoring-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: uc02-fixture}
+  template:
+    metadata:
+      labels: {app: uc02-fixture}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: fixture
+          image: docker.io/library/python@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+          command: [python, /fixture/fixture.py]
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+          ports:
+            - {name: direct, containerPort: 8080}
+            - {name: edge, containerPort: 8081}
+          readinessProbe:
+            httpGet: {path: /health, port: direct}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 15m, memory: 20Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+          securityContext:
+            runAsUser: 65534
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: fixture, mountPath: /fixture, readOnly: true}
+            - {name: control, mountPath: /run/uc02, readOnly: true}
+      volumes:
+        - name: fixture
+          configMap: {name: uc02-fixture}
+        - name: control
+          secret: {secretName: uc02-fixture-control}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uc02-fixture
+  namespace: uc02-monitoring-lab
+spec:
+  selector: {app: uc02-fixture}
+  ports:
+    - {name: direct, port: 8080, targetPort: direct}
+    - {name: edge, port: 8081, targetPort: edge}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: uc02-forwarder, namespace: uc02-monitoring-lab}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: uc02-forwarder, namespace: uc02-monitoring-lab}
+rules:
+  - apiGroups: [""]
+    resources: [pods, services]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [create, get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: uc02-forwarder, namespace: uc02-monitoring-lab}
+subjects:
+  - {kind: ServiceAccount, name: uc02-forwarder, namespace: uc02-monitoring-lab}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: uc02-forwarder}

@@ -1,0 +1,418 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="foundation" name="1. Foundation and release">
+    <mxGraphModel page="1" pageScale="1" pageWidth="1400" pageHeight="800" background="#ffffff" grid="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="1. Foundation and release" style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontStyle=1;fontSize=27;" vertex="1" parent="1">
+          <mxGeometry x="32" y="15" width="1336" height="43" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Operational architecture · v45 reference · full artifact authorization on page 2." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="32" y="59" width="1336" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-0" value="Webhook endpoint and PR validation" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#fff1db;strokeColor=#ac773b;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="108" width="1336" height="156" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-1" value="vm-jenkins · controller and private release jobs" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#e9eff8;strokeColor=#55799f;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="284" width="1336" height="173" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-2" value="vm-k3s · application environments" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#e8f4ec;strokeColor=#54876b;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="487" width="1336" height="211" as="geometry" />
+        </mxCell>
+        <mxCell id="line-0" value="Signed HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="github" target="bridge" data-model-id="github-bridge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-1" value="Private delivery" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="bridge" target="jenkins" data-model-id="bridge-jenkins">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-2" value="PR lane" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="jenkins" target="pr" data-model-id="jenkins-pr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-3" value="Required check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;entryX=0.5;entryY=0;dashed=1;" edge="1" parent="1" source="pr" target="github" data-model-id="pr-github">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1140" y="148" />
+              <mxPoint x="170" y="148" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-4" value="Push main" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="jenkins" target="ci" data-model-id="jenkins-ci">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-5" value="OCI + evidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="ci" target="gate" data-model-id="ci-gate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-6" value="Signed permit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="gate" target="cd" data-model-id="gate-cd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-7" value="Scoped writer" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cd" target="stage" data-model-id="cd-stage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="stage" target="smoke" data-model-id="stage-smoke">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="smoke" target="approval" data-model-id="smoke-approval">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-10" value="Approved write" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="approval" target="prod" data-model-id="approval-prod">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-11" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="public-edge" target="prod" data-model-id="public-edge-prod">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <object id="github" label="&lt;b&gt;GitHub&lt;/b&gt;&lt;br&gt;Branch Protection" data-model-id="github" data-source="docs/final/webhook-cutover.md" data-trust-boundary="Public GitHub">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="42" y="61" width="196" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="bridge" label="&lt;b&gt;Webhook Bridge&lt;/b&gt;&lt;br&gt;HMAC + durable dedup" data-model-id="bridge" data-source="ops/webhook/foundation-b2-webhook.service" data-trust-boundary="vm-k3s / public edge">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="338" y="61" width="200" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="jenkins" label="&lt;b&gt;Jenkins Controller&lt;/b&gt;&lt;br&gt;Private endpoint and folders" data-model-id="jenkins" data-source="35-FOUNDATION-FINAL-ACCEPTANCE-AND-V42-FREEZE.md" data-trust-boundary="vm-jenkins / private">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#55799f;fillColor=#e9eff8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="638" y="61" width="211" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="pr" label="&lt;b&gt;PR Validation&lt;/b&gt;&lt;br&gt;ci-agent-01 · required check" data-model-id="pr" data-source="docs/final/webhook-cutover.md" data-trust-boundary="vm-jenkins / CI">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#55799f;fillColor=#e9eff8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="998" y="61" width="225" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="ci" label="&lt;b&gt;Main CI #45&lt;/b&gt;&lt;br&gt;ci-agent-01 · build + JUnit" data-model-id="ci" data-source="app/Jenkinsfile" data-trust-boundary="vm-jenkins / CI">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#55799f;fillColor=#e9eff8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="638" y="64" width="211" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="gate" label="&lt;b&gt;UC01 Release Gate #3&lt;/b&gt;&lt;br&gt;Verified candidate and permit" data-model-id="gate" data-source="app/Jenkinsfile.production-gate" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="338" y="64" width="200" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="cd" label="&lt;b&gt;Main CD #7&lt;/b&gt;&lt;br&gt;production-release-agent" data-model-id="cd" data-source="k8s/Jenkinsfile" data-trust-boundary="vm-jenkins / restricted Production-Release">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="42" y="64" width="196" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="public-edge" label="&lt;b&gt;Nginx → Istio&lt;/b&gt;&lt;br&gt;Public HTTPS routing" data-model-id="public-edge" data-source="istio/flask-virtualservice.yaml" data-trust-boundary="vm-k3s / public edge">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="998" y="42" width="225" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="stage" label="&lt;b&gt;Staging 1/1 Ready&lt;/b&gt;&lt;br&gt;Immutable digest" data-model-id="stage" data-source="40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md" data-trust-boundary="k3s / staging">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="42" y="73" width="196" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="smoke" label="&lt;b&gt;Smoke test&lt;/b&gt;&lt;br&gt;Health and release marker" data-model-id="smoke" data-source="k8s/Jenkinsfile" data-trust-boundary="k8s">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="338" y="73" width="200" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="approval" label="&lt;b&gt;Manual Production Approval&lt;/b&gt;&lt;br&gt;Owner decision in Jenkins" data-model-id="approval" data-source="k8s/Jenkinsfile" data-trust-boundary="vm-jenkins / restricted Production-Release">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="638" y="73" width="211" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="prod" label="&lt;b&gt;Production v45&lt;/b&gt;&lt;br&gt;2/2 Ready + Release History" data-model-id="prod" data-source="40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md" data-trust-boundary="k3s / production">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="998" y="130" width="225" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="foot" value="Only the restricted Main CD path writes Production after permit verification and operator approval." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="32" y="746" width="1336" height="29" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="gate" name="2. UC01 trust boundaries">
+    <mxGraphModel page="1" pageScale="1" pageWidth="1400" pageHeight="800" background="#ffffff" grid="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="2. UC01 trust boundaries" style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontStyle=1;fontSize=27;" vertex="1" parent="1">
+          <mxGeometry x="32" y="15" width="1336" height="43" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Scanner, publisher, verifier and release writer use different authority boundaries." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="32" y="59" width="1336" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-0" value="Build and policy evaluation" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#e9eff8;strokeColor=#55799f;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="108" width="1336" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-1" value="Scoped publish and independent digest readback" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#e5f1f8;strokeColor=#437596;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="276" width="1336" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-2" value="Release deployment and operator authorization" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#e8f4ec;strokeColor=#54876b;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="484" width="1336" height="204" as="geometry" />
+        </mxCell>
+        <mxCell id="line-0" value="Pinned subject" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="oci" target="trivy" data-model-id="oci-trivy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-1" value="DB read" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="trivy" target="db" data-model-id="trivy-db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-2" value="Scan / SBOM evidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="trivy" target="gate" data-model-id="trivy-gate">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="482" y="146" />
+              <mxPoint x="1155" y="146" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="gate" target="publisher" data-model-id="gate-publisher">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1155" y="270" />
+              <mxPoint x="180" y="270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-4" value="ALLOW publish" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="publisher" target="ghcr" data-model-id="publisher-ghcr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-5" value="Readback" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ghcr" target="verifier" data-model-id="ghcr-verifier">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-6" value="Verified digest" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="verifier" target="permit" data-model-id="verifier-permit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="permit" target="cd" data-model-id="permit-cd">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1155" y="465" />
+              <mxPoint x="180" y="465" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-8" value="Valid permit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="cd" target="stage" data-model-id="cd-stage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="stage" target="approval" data-model-id="stage-approval">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-10" value="Promotion" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="approval" target="runtime" data-model-id="approval-runtime">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <object id="oci" label="&lt;b&gt;OCI artifact&lt;/b&gt;&lt;br&gt;Source SHA · JUnit · manifest" data-model-id="oci" data-source="app/Jenkinsfile" data-trust-boundary="vm-jenkins / CI">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#55799f;fillColor=#e9eff8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="42" y="58" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="trivy" label="&lt;b&gt;Trivy scanner&lt;/b&gt;&lt;br&gt;Scan and CycloneDX SBOM" data-model-id="trivy" data-source="tools/final/trivy_gate_adapter.py" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="348" y="58" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="db" label="&lt;b&gt;Vulnerability DB&lt;/b&gt;&lt;br&gt;Version and freshness" data-model-id="db" data-source="40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="656" y="58" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="gate" label="&lt;b&gt;Policy evaluator&lt;/b&gt;&lt;br&gt;ALLOW / BLOCK / HOLD / EXCEPTION" data-model-id="gate" data-source="app/Jenkinsfile.production-gate" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="998" y="58" width="250" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="publisher" label="&lt;b&gt;GHCR publisher&lt;/b&gt;&lt;br&gt;Only authorized artifact" data-model-id="publisher" data-source="tools/final/gate-runtime.sh" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="42" y="66" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="ghcr" label="&lt;b&gt;GHCR package&lt;/b&gt;&lt;br&gt;Immutable OCI digests" data-model-id="ghcr" data-source="40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md" data-trust-boundary="GitHub package">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="348" y="66" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="verifier" label="&lt;b&gt;Registry verifier&lt;/b&gt;&lt;br&gt;Independent Skopeo readback" data-model-id="verifier" data-source="tools/final/production_gate.py" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="656" y="66" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="permit" label="&lt;b&gt;Signed Release Permit&lt;/b&gt;&lt;br&gt;Subject · policy · expiry" data-model-id="permit" data-source="tools/final/production_gate.py" data-trust-boundary="vm-jenkins / isolated Release-Gate">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="998" y="66" width="250" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="cd" label="&lt;b&gt;Restricted Main CD&lt;/b&gt;&lt;br&gt;Verify signature and lineage" data-model-id="cd" data-source="k8s/Jenkinsfile" data-trust-boundary="vm-jenkins / restricted Production-Release">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="42" y="78" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="stage" label="&lt;b&gt;Staging&lt;/b&gt;&lt;br&gt;Smoke test by digest" data-model-id="stage" data-source="40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md" data-trust-boundary="k3s / staging">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="348" y="78" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="approval" label="&lt;b&gt;Manual approval&lt;/b&gt;&lt;br&gt;Explicit operator input" data-model-id="approval" data-source="k8s/Jenkinsfile" data-trust-boundary="vm-jenkins / restricted Production-Release">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#437596;fillColor=#e5f1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="656" y="78" width="205" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="runtime" label="&lt;b&gt;k3s and containerd&lt;/b&gt;&lt;br&gt;Immutable pull · release record" data-model-id="runtime" data-source="40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md" data-trust-boundary="vm-k3s / Kubernetes">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="998" y="78" width="250" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="foot" value="BLOCK/HOLD terminates the release path. Main CD rechecks a valid permit before Production writes." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="32" y="746" width="1336" height="29" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="monitor" name="3. UC02 monitoring domains">
+    <mxGraphModel page="1" pageScale="1" pageWidth="1610" pageHeight="820" background="#ffffff" grid="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="3. UC02 monitoring domains" style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontStyle=1;fontSize=27;" vertex="1" parent="1">
+          <mxGeometry x="32" y="15" width="1546" height="43" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Windows external monitoring, a controlled lab fixture and an independent receiver path." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="32" y="59" width="1546" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-0" value="Windows · Docker Desktop / WSL2 · Compose uc02-monitoring" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#edf1f8;strokeColor=#647e9a;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="108" width="1065" height="461" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-1" value="vm-jenkins · isolated systemd service" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#faebed;strokeColor=#a86b76;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="108" width="451" height="444" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-2" value="vm-k3s · Public application endpoints and separate UC02 lab fixture" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#e8f4ec;strokeColor=#54876b;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="589" width="1539" height="151" as="geometry" />
+        </mxCell>
+        <mxCell id="line-0" value="Start session" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="windows" target="semantic" data-model-id="windows-semantic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-1" value="Fresh epochs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="semantic" target="state" data-model-id="semantic-state">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-2" value="Transitions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="state" target="am" data-model-id="state-am">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-3" value="Webhook" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="am" target="pri" data-model-id="am-pri">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-4" value="Heartbeat via SSH / Tailscale" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;entryX=0.5;entryY=0;dashed=1;" edge="1" parent="1" source="state" target="watch" data-model-id="state-watch">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="524" y="248" />
+              <mxPoint x="1325" y="248" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-5" value="Loss and recovery receipts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="watch" target="secondary" data-model-id="watch-secondary">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-6" value="Scrape" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="blackbox" target="prom" data-model-id="blackbox-prom">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-7" value="State" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=1;" edge="1" parent="1" source="state" target="prom" data-model-id="state-prom">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-8" value="PromQL" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="graf" target="prom" data-model-id="graf-prom">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=1;" edge="1" parent="1" source="semantic" target="prom" data-model-id="semantic-prom">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="330" y="315" />
+              <mxPoint x="330" y="446" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-10" value="HTTPS GET" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="blackbox" target="public-edge" data-model-id="blackbox-public-edge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="line-11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="semantic" target="public-edge" data-model-id="semantic-public-edge">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="51" y="311" />
+              <mxPoint x="51" y="670" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-12" value="Scoped SSH forwarding" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;entryX=0.5;entryY=0;dashed=1;" edge="1" parent="1" source="semantic" target="edgefixture" data-model-id="semantic-edgefixture">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="60" y="342" />
+              <mxPoint x="60" y="572" />
+              <mxPoint x="524" y="572" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-13" value="Upstream unless proxy fails" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="edgefixture" target="direct" data-model-id="edgefixture-direct">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <object id="windows" label="&lt;b&gt;Finite monitoring session&lt;/b&gt;&lt;br&gt;Compose lifecycle · local UI" data-model-id="windows" data-source="lab/monitoring/compose.yaml" data-trust-boundary="Windows / bounded demo session">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="40" y="57" width="215" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="graf" label="&lt;b&gt;Grafana&lt;/b&gt;&lt;br&gt;Lab and Production dashboards" data-model-id="graf" data-source="lab/monitoring/grafana" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="385" y="384" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="semantic" label="&lt;b&gt;Python Semantic Probe&lt;/b&gt;&lt;br&gt;HTTP, TLS, JSON, release marker" data-model-id="semantic" data-source="tools/final/semantic_probe.py" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="40" y="172" width="215" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="state" label="&lt;b&gt;Incident evaluator&lt;/b&gt;&lt;br&gt;Fresh samples, pending, recovery" data-model-id="state" data-source="tools/final/monitoring_state.py" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="385" y="172" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="am" label="&lt;b&gt;Alertmanager&lt;/b&gt;&lt;br&gt;Grouped alert delivery" data-model-id="am" data-source="lab/monitoring/alertmanager.yml" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="742" y="172" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="blackbox" label="&lt;b&gt;Blackbox Exporter&lt;/b&gt;&lt;br&gt;HTTP and TLS reachability" data-model-id="blackbox" data-source="lab/monitoring/blackbox.yml" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="40" y="306" width="215" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="prom" label="&lt;b&gt;Prometheus&lt;/b&gt;&lt;br&gt;Scrape and telemetry rules" data-model-id="prom" data-source="lab/monitoring/rules.yml" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="385" y="306" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="pri" label="&lt;b&gt;Primary Inbox&lt;/b&gt;&lt;br&gt;SQLite receipts" data-model-id="pri" data-source="tools/final/monitoring_delivery.py" data-trust-boundary="Windows / Compose UC02">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
+            <mxGeometry x="742" y="306" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="watch" label="&lt;b&gt;Independent Watcher&lt;/b&gt;&lt;br&gt;Heartbeat TTL · separate OS identity" data-model-id="watch" data-source="lab/monitoring/uc02-watcher.service" data-trust-boundary="vm-jenkins / UC02 isolated service">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#a86b76;fillColor=#faebed;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="75" y="172" width="260" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="secondary" label="&lt;b&gt;Secondary Inbox&lt;/b&gt;&lt;br&gt;SQLite receipts on vm-jenkins" data-model-id="secondary" data-source="tools/final/monitoring_delivery.py" data-trust-boundary="vm-jenkins / UC02 isolated service">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#a86b76;fillColor=#faebed;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
+            <mxGeometry x="75" y="306" width="260" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="public-edge" label="&lt;b&gt;Production HTTPS&lt;/b&gt;&lt;br&gt;GET /health and /api/info" data-model-id="public-edge" data-source="istio/flask-virtualservice.yaml" data-trust-boundary="vm-k3s / public edge">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="40" y="52" width="215" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="edgefixture" label="&lt;b&gt;Isolated proxy fixture&lt;/b&gt;&lt;br&gt;UC02-only fault modes" data-model-id="edgefixture" data-source="lab/monitoring/fixture.yaml" data-trust-boundary="vm-k3s / UC02 fixture">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="385" y="52" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="direct" label="&lt;b&gt;Direct Service witness&lt;/b&gt;&lt;br&gt;Same Ready lab Pod" data-model-id="direct" data-source="lab/monitoring/fixture.py" data-trust-boundary="vm-k3s / UC02 fixture">
+          <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#54876b;fillColor=#e8f4ec;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-2">
+            <mxGeometry x="742" y="52" width="220" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="foot" value="The Watcher and Secondary Inbox share vm-jenkins. The independent path covers collector and primary-receiver failures on Windows." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="32" y="766" width="1546" height="29" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

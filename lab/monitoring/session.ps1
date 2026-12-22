@@ -1,0 +1,149 @@
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('Start','Status','Collect','Stop')]
+    [string]$Action,
+    [ValidateSet('lab','production')]
+    [string]$Mode = 'lab',
+    [string]$Runtime = 'D:/Codex-Workspace/uc02-runtime',
+    [string]$EvidenceDir
+)
+
+$ErrorActionPreference = 'Stop'
+$Runtime = (Resolve-Path -LiteralPath $Runtime).Path.Replace('\','/')
+$sessionFile = Join-Path $Runtime 'session.env'
+$compose = Join-Path $PSScriptRoot 'compose.yaml'
+$statePath = Join-Path $Runtime 'session-local.json'
+$running = if (Test-Path -LiteralPath $statePath) {
+    Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+}
+function Run-Compose {
+    & docker compose --env-file $sessionFile -f $compose @args
+    if ($LASTEXITCODE -ne 0) { throw "UC02 Compose command failed" }
+}
+function Get-LocalJson([int]$Port, [string]$Route) {
+    Invoke-RestMethod -TimeoutSec 6 -Uri "http://127.0.0.1:$Port/$Route"
+}
+function Ensure-Tunnel([string]$Name,[string]$Address,[int[]]$Ports) {
+    $pidFile = Join-Path $Runtime "$Name.pid"
+    $own = if (Test-Path -LiteralPath $pidFile) { [int](Get-Content -LiteralPath $pidFile) } else { 0 }
+    $existing = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+        Where-Object { $_.LocalPort -in $Ports })
+    if ($existing.Count) {
+        $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$own" -ErrorAction SilentlyContinue
+        if ($proc.Name -ne 'ssh.exe' -or !$proc.CommandLine.Contains("azureuser@$Address") -or
+            @($existing | Where-Object OwningProcess -ne $own).Count -or
+            @($existing.LocalPort | Select-Object -Unique).Count -ne $Ports.Count) {
+            throw "A required port is owned by a process outside the UC02 tunnel"
+        }
+        return
+    }
+    $key = (Resolve-Path -LiteralPath "$env:USERPROFILE/.ssh/vm-${Name}_key.pem").Path
+    $opts = @('-N','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o',
+        'ExitOnForwardFailure=yes','-o','ServerAliveInterval=15','-o','ServerAliveCountMax=3','-i',('"' + $key + '"'))
+    foreach ($port in $Ports) { $opts += @('-L',"127.0.0.1:${port}:127.0.0.1:${port}") }
+    $opts += "azureuser@$Address"
+    $proc = Start-Process ssh -ArgumentList $opts -WindowStyle Hidden -PassThru
+    Set-Content -LiteralPath $pidFile -Value $proc.Id
+    Start-Sleep -Seconds 2
+    if ($proc.HasExited) { throw "UC02 private tunnel to $Name failed" }
+}
+function Stop-Tunnel([string]$Name,[string]$Address) {
+    $pidFile = Join-Path $Runtime "$Name.pid"
+    if (!(Test-Path -LiteralPath $pidFile)) { return }
+    $ownedId = [int](Get-Content -LiteralPath $pidFile)
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$ownedId" -ErrorAction SilentlyContinue
+    if ($proc.Name -eq 'ssh.exe' -and $proc.CommandLine.Contains("azureuser@$Address") -and
+        $proc.CommandLine.Contains('ExitOnForwardFailure=yes')) {
+        Stop-Process -Id $ownedId
+    }
+    Remove-Item -LiteralPath $pidFile
+}
+
+switch ($Action) {
+    Start {
+        Ensure-Tunnel jenkins '100.112.57.6' @(18994)
+        if ($Mode -eq 'lab') {
+            Ensure-Tunnel k3s '100.97.32.52' @(18991,18992)
+            Get-LocalJson 18991 health | Out-Null
+        }
+        $remote = Get-LocalJson 18994 state
+        if ($remote.active) {
+            if (!$running -or $running.mode -ne $Mode -or $running.session -ne $remote.session) {
+                throw 'Watcher already has an active session. Close that session through its owning operator.'
+            }
+            Run-Compose up -d
+            break
+        }
+        foreach ($name in @('watch-token','primary-token','grafana-password')) {
+            if (!(Test-Path -LiteralPath (Join-Path $Runtime $name) -PathType Leaf)) {
+                throw "Missing UC02 protected file $name"
+            }
+        }
+        $session = $Mode + '-' + [DateTimeOffset]::UtcNow.ToString('yyyyMMddTHHmmssffffZ')
+        $lab = [int]($Mode -eq 'lab')
+        $production = 1 - $lab
+        @((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'images.env')), "UC02_RUNTIME=$Runtime",
+            "UC02_MODE=$Mode", "UC02_SESSION=$session", "UC02_LAB=$lab", "UC02_PRODUCTION=$production") |
+            Set-Content -LiteralPath $sessionFile -Encoding ascii
+        @{session=$session; mode=$Mode} | ConvertTo-Json | Set-Content -LiteralPath $statePath
+        Run-Compose config --quiet
+        Run-Compose up -d --build
+        foreach ($attempt in 1..18) {
+            try {
+                $remote = Get-LocalJson 18994 state
+                if ($remote.active -and $remote.session -eq $session -and
+                    $remote.healthy_beats -gt 0 -and $remote.primary_good_beats -gt 0) { break }
+            } catch [System.Net.WebException] {}
+            Start-Sleep -Seconds 2
+        }
+        if (!$remote.active -or $remote.session -ne $session -or $remote.primary_good_beats -lt 1) {
+            throw 'UC02 not active. Inspect Compose logs and use -Action Stop before retrying.'
+        }
+        Write-Output "Active $session. Allow warm-up before starting scenarios."
+    }
+    Status {
+        if (!(Test-Path -LiteralPath $sessionFile)) { Write-Output 'No local UC02 session'; break }
+        Run-Compose ps
+        Get-LocalJson 18993 state | ConvertTo-Json -Depth 10
+        Get-LocalJson 18994 state | ConvertTo-Json -Depth 10
+        Get-LocalJson 18990 samples | ConvertTo-Json -Depth 10
+    }
+    Collect {
+        if (!$EvidenceDir) { throw 'Provide a fresh evidence directory' }
+        if (Test-Path -LiteralPath $EvidenceDir) { throw 'Evidence directory already exists' }
+        New-Item -ItemType Directory -Path $EvidenceDir | Out-Null
+        Get-LocalJson 18990 samples | ConvertTo-Json -Depth 15 | Set-Content (Join-Path $EvidenceDir 'samples.json')
+        Get-LocalJson 18993 state | ConvertTo-Json -Depth 15 | Set-Content (Join-Path $EvidenceDir 'monitor.json')
+        Get-LocalJson 18994 state | ConvertTo-Json -Depth 15 | Set-Content (Join-Path $EvidenceDir 'watcher.json')
+        foreach ($inbox in @(@{Name='primary'; Port=18995},@{Name='secondary'; Port=18994})) {
+            foreach ($route in @('receipts','audit')) {
+                $rows = @(Get-LocalJson $inbox.Port $route | Where-Object session -eq $running.session)
+                ConvertTo-Json -InputObject $rows -Depth 15 |
+                    Set-Content (Join-Path $EvidenceDir ($inbox.Name+"-$route.json"))
+            }
+        }
+        & docker stats --no-stream --format '{{json .}}' @(Run-Compose ps -q) |
+            Set-Content (Join-Path $EvidenceDir 'resource-sample.jsonl')
+        Get-ChildItem -LiteralPath $EvidenceDir -File | ForEach-Object {
+            (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower() + '  ' + $_.Name
+        } | Set-Content (Join-Path $EvidenceDir 'SHA256SUMS')
+    }
+    Stop {
+        if (!(Test-Path -LiteralPath $sessionFile) -or !$running) { Write-Output 'No local UC02 session'; break }
+        Ensure-Tunnel jenkins '100.112.57.6' @(18994)
+        $remote = Get-LocalJson 18994 state
+        if ($remote.active) {
+            if ($remote.session -ne $running.session) { throw 'Active Watcher session differs from this checkout' }
+            $token = [IO.File]::ReadAllText((Join-Path $Runtime 'watch-token')).Trim()
+            $body = @{session=$running.session} | ConvertTo-Json -Compress
+            Invoke-RestMethod -TimeoutSec 6 -Method Post -Uri 'http://127.0.0.1:18994/end' -Body $body `
+                -ContentType 'application/json' -Headers @{Authorization="Bearer $token"} | Out-Null
+            if ((Get-LocalJson 18994 state).active) { throw 'Watcher did not acknowledge planned stop' }
+        }
+        Run-Compose down
+        Stop-Tunnel k3s '100.97.32.52'
+        Stop-Tunnel jenkins '100.112.57.6'
+        Remove-Item -LiteralPath $statePath
+        Write-Output 'UC02 stopped. Evidence and volumes retained.'
+    }
+}

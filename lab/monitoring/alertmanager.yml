@@ -1,0 +1,14 @@
+route:
+  receiver: uc02-primary
+  group_by: [session, target, alertname, incident]
+  group_wait: 5s
+  group_interval: 15s
+  repeat_interval: 10m
+receivers:
+  - name: uc02-primary
+    webhook_configs:
+      - url: http://primary:8080/webhook
+        send_resolved: true
+        http_config:
+          authorization:
+            credentials_file: /run/uc02/primary-token

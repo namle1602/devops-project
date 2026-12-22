@@ -1,0 +1,26 @@
+[Unit]
+Description=UC02 independent monitoring heartbeat and secondary inbox
+After=network.target
+
+[Service]
+User=uc02-watcher
+Group=uc02-watcher
+WorkingDirectory=/opt/uc02-watcher
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=UC02_DATA=/var/lib/uc02-watcher
+Environment=UC02_WATCH_TOKEN_FILE=/etc/uc02-watcher/watch-token
+ExecStart=/usr/bin/python3 -m tools.final.monitoring_delivery watcher
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/var/lib/jenkins -/var/lib/production-release-agent -/run/docker.sock
+ReadWritePaths=/var/lib/uc02-watcher
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+MemoryMax=100M
+CPUQuota=20%
+Restart=on-failure

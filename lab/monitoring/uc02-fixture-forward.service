@@ -1,0 +1,20 @@
+[Unit]
+Description=UC02 lab fixture loopback forwarding
+After=k3s.service
+
+[Service]
+User=uc02-forwarder
+Group=uc02-forwarder
+ExecStart=/usr/local/bin/k3s kubectl --kubeconfig /etc/uc02-forwarder/kubeconfig -n uc02-monitoring-lab port-forward --address 127.0.0.1 service/uc02-fixture 18991:8081 18992:8080
+Restart=on-failure
+RestartSec=3
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/etc/rancher/k3s -/var/lib/rancher/k3s
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=80M
+CPUQuota=20%

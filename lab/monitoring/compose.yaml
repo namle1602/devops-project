@@ -1,0 +1,97 @@
+name: uc02-monitoring
+x-python: &python
+  image: uc02-helper:1
+  build:
+    context: .
+    args:
+      PYTHON_IMAGE: ${PYTHON_IMAGE:?image digest required}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 64
+  mem_limit: 128m
+services:
+  probe:
+    <<: *python
+    command: [python, -m, tools.final.semantic_probe]
+    environment:
+      UC02_LAB: ${UC02_LAB:?mode required}
+      UC02_PRODUCTION: ${UC02_PRODUCTION:?mode required}
+      LAB_EDGE: http://host.docker.internal:18991
+      LAB_DIRECT: http://host.docker.internal:18992
+    volumes:
+      - ../../tools:/opt/uc02/tools:ro
+    ports: ["127.0.0.1:18990:8080"]
+  evaluator:
+    <<: *python
+    command: [python, -m, tools.final.monitoring_state]
+    environment:
+      UC02_LAB: ${UC02_LAB}
+      UC02_PRODUCTION: ${UC02_PRODUCTION}
+      UC02_SESSION: ${UC02_SESSION:?session required}
+      WATCH_URL: http://host.docker.internal:18994
+      UC02_WATCH_TOKEN_FILE: /run/uc02/watch-token
+    volumes:
+      - ../../tools:/opt/uc02/tools:ro
+      - ${UC02_RUNTIME:?runtime dir required}/watch-token:/run/uc02/watch-token:ro
+      - evaluator:/var/lib/uc02
+    ports: ["127.0.0.1:18993:8080"]
+  primary:
+    <<: *python
+    command: [python, -m, tools.final.monitoring_delivery, primary]
+    environment:
+      UC02_PRIMARY_TOKEN_FILE: /run/uc02/primary-token
+    volumes:
+      - ../../tools:/opt/uc02/tools:ro
+      - ${UC02_RUNTIME}/primary-token:/run/uc02/primary-token:ro
+      - primary:/var/lib/uc02
+    ports: ["127.0.0.1:18995:8080"]
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:?digest required}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+      - --storage.tsdb.retention.size=512MB
+    volumes:
+      - ./prometheus.${UC02_MODE}.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:19090:9090"]
+    mem_limit: 384m
+  alertmanager:
+    image: ${ALERTMANAGER_IMAGE:?digest required}
+    command: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/alertmanager, --data.retention=2d, --cluster.listen-address=]
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ${UC02_RUNTIME}/primary-token:/run/uc02/primary-token:ro
+      - alertmanager:/alertmanager
+    ports: ["127.0.0.1:19093:9093"]
+    mem_limit: 128m
+  blackbox:
+    image: ${BLACKBOX_IMAGE:?digest required}
+    command: [--config.file=/config/blackbox.yml]
+    volumes: ["./blackbox.yml:/config/blackbox.yml:ro"]
+    mem_limit: 128m
+  grafana:
+    image: ${GRAFANA_IMAGE:?digest required}
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/uc02/grafana-password
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/opt/uc02/dashboards:ro
+      - ${UC02_RUNTIME}/grafana-password:/run/uc02/grafana-password:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:19300:3000"]
+    mem_limit: 512m
+volumes:
+  evaluator:
+  primary:
+  prometheus:
+  alertmanager:
+  grafana:

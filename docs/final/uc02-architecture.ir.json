@@ -1,0 +1,837 @@
+{
+  "schema": "drawio-skill/diagram-ir/v1",
+  "metadata": {
+    "title": "DevOps As-Is — Foundation · UC01 · UC02",
+    "reference": "v45",
+    "note": "UC02 production probe and B01–B04 acceptance evidence are recorded separately. Watcher and secondary inbox share vm-jenkins."
+  },
+  "nodes": [
+    {
+      "id": "github",
+      "label": "GitHub\nRepository + Branch Protection",
+      "kind": "external",
+      "properties": {
+        "environment": "Public GitHub",
+        "trust_boundary": "Public GitHub",
+        "layer": "Public GitHub",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "docs/final/webhook-cutover.md"
+      }
+    },
+    {
+      "id": "bridge",
+      "label": "Webhook Bridge\nSignature validation · durable dedup",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-k3s / public edge",
+        "trust_boundary": "vm-k3s / public edge",
+        "layer": "vm-k3s / public edge",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "ops/webhook/foundation-b2-webhook.service"
+      }
+    },
+    {
+      "id": "jenkins",
+      "label": "Jenkins Controller\nBuild orchestration and folder ACL",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-jenkins / private",
+        "trust_boundary": "vm-jenkins / private",
+        "layer": "vm-jenkins / private",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "35-FOUNDATION-FINAL-ACCEPTANCE-AND-V42-FREEZE.md"
+      }
+    },
+    {
+      "id": "pr",
+      "label": "PR Validation\nRequired check · ci-agent-01",
+      "kind": "process",
+      "properties": {
+        "environment": "vm-jenkins / CI",
+        "trust_boundary": "vm-jenkins / CI",
+        "layer": "vm-jenkins / CI",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "docs/final/webhook-cutover.md"
+      }
+    },
+    {
+      "id": "ci",
+      "label": "Main CI #45\nBuild/test · ci-agent-01",
+      "kind": "process",
+      "properties": {
+        "environment": "vm-jenkins / CI",
+        "trust_boundary": "vm-jenkins / CI",
+        "layer": "vm-jenkins / CI",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "app/Jenkinsfile"
+      }
+    },
+    {
+      "id": "oci",
+      "label": "OCI artifact\nImmutable subject + test evidence",
+      "kind": "artifact",
+      "properties": {
+        "environment": "vm-jenkins / CI",
+        "trust_boundary": "vm-jenkins / CI",
+        "layer": "vm-jenkins / CI",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "app/Jenkinsfile"
+      }
+    },
+    {
+      "id": "gate",
+      "label": "UC01 Release Gate #3\nIsolated workers · policy evaluator",
+      "kind": "process",
+      "properties": {
+        "environment": "vm-jenkins / isolated Release-Gate",
+        "trust_boundary": "vm-jenkins / isolated Release-Gate",
+        "layer": "vm-jenkins / isolated Release-Gate",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "app/Jenkinsfile.production-gate"
+      }
+    },
+    {
+      "id": "trivy",
+      "label": "Trivy\nScan report + CycloneDX SBOM",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-jenkins / isolated Release-Gate",
+        "trust_boundary": "vm-jenkins / isolated Release-Gate",
+        "layer": "vm-jenkins / isolated Release-Gate",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/trivy_gate_adapter.py"
+      }
+    },
+    {
+      "id": "db",
+      "label": "Vulnerability DB\nVersion + freshness ≤24h",
+      "kind": "database",
+      "properties": {
+        "environment": "vm-jenkins / isolated Release-Gate",
+        "trust_boundary": "vm-jenkins / isolated Release-Gate",
+        "layer": "vm-jenkins / isolated Release-Gate",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md"
+      }
+    },
+    {
+      "id": "publisher",
+      "label": "Scoped GHCR Publisher\nPolicy-allowed candidate",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-jenkins / isolated Release-Gate",
+        "trust_boundary": "vm-jenkins / isolated Release-Gate",
+        "layer": "vm-jenkins / isolated Release-Gate",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/gate-runtime.sh"
+      }
+    },
+    {
+      "id": "ghcr",
+      "label": "GHCR\nRelease manifest + platform digest",
+      "kind": "registry",
+      "properties": {
+        "environment": "GitHub package",
+        "trust_boundary": "GitHub package",
+        "layer": "GitHub package",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md"
+      }
+    },
+    {
+      "id": "verifier",
+      "label": "Registry verifier\nIndependent digest readback",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-jenkins / isolated Release-Gate",
+        "trust_boundary": "vm-jenkins / isolated Release-Gate",
+        "layer": "vm-jenkins / isolated Release-Gate",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/production_gate.py"
+      }
+    },
+    {
+      "id": "permit",
+      "label": "Signed Release Permit\nLineage, digest, policy and expiry",
+      "kind": "artifact",
+      "properties": {
+        "environment": "vm-jenkins / isolated Release-Gate",
+        "trust_boundary": "vm-jenkins / isolated Release-Gate",
+        "layer": "vm-jenkins / isolated Release-Gate",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/production_gate.py"
+      }
+    },
+    {
+      "id": "cd",
+      "label": "Main CD #7\nRestricted production-release-agent",
+      "kind": "process",
+      "properties": {
+        "environment": "vm-jenkins / restricted Production-Release",
+        "trust_boundary": "vm-jenkins / restricted Production-Release",
+        "layer": "vm-jenkins / restricted Production-Release",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "k8s/Jenkinsfile"
+      }
+    },
+    {
+      "id": "stage",
+      "label": "Staging\n~1 replica · smoke validation",
+      "kind": "service",
+      "properties": {
+        "environment": "k3s / staging",
+        "trust_boundary": "k3s / staging",
+        "layer": "k3s / staging",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md"
+      }
+    },
+    {
+      "id": "approval",
+      "label": "Manual Production Approval\nOperator Jenkins input",
+      "kind": "user",
+      "properties": {
+        "environment": "vm-jenkins / restricted Production-Release",
+        "trust_boundary": "vm-jenkins / restricted Production-Release",
+        "layer": "vm-jenkins / restricted Production-Release",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "k8s/Jenkinsfile"
+      }
+    },
+    {
+      "id": "prod",
+      "label": "Production v45\nFlask 2/2 + Release History",
+      "kind": "service",
+      "properties": {
+        "environment": "k3s / production",
+        "trust_boundary": "k3s / production",
+        "layer": "k3s / production",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md"
+      }
+    },
+    {
+      "id": "runtime",
+      "label": "k3s and containerd\nImmutable image pull",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-k3s / Kubernetes",
+        "trust_boundary": "vm-k3s / Kubernetes",
+        "layer": "vm-k3s / Kubernetes",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "40-UC01-B4-LIVE-CUTOVER-AND-DEMO.md"
+      }
+    },
+    {
+      "id": "public-edge",
+      "label": "Public HTTPS\nNginx → Istio ingress/routing",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-k3s / public edge",
+        "trust_boundary": "vm-k3s / public edge",
+        "layer": "vm-k3s / public edge",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "istio/flask-virtualservice.yaml"
+      }
+    },
+    {
+      "id": "windows",
+      "label": "Windows workstation\nDocker Desktop / WSL2 · Compose UC02",
+      "kind": "host",
+      "properties": {
+        "environment": "Windows / bounded demo session",
+        "trust_boundary": "Windows / bounded demo session",
+        "layer": "Windows / bounded demo session",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/compose.yaml"
+      }
+    },
+    {
+      "id": "blackbox",
+      "label": "Blackbox Exporter\nTLS + HTTP reachability",
+      "kind": "service",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/blackbox.yml"
+      }
+    },
+    {
+      "id": "semantic",
+      "label": "Python Semantic Probe\nJSON, marker, HTTP + fresh samples",
+      "kind": "service",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/semantic_probe.py"
+      }
+    },
+    {
+      "id": "state",
+      "label": "Incident evaluator\nFresh sample policy + heartbeat",
+      "kind": "service",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/monitoring_state.py"
+      }
+    },
+    {
+      "id": "prom",
+      "label": "Prometheus\nMetrics + telemetry rules",
+      "kind": "database",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/rules.yml"
+      }
+    },
+    {
+      "id": "graf",
+      "label": "Grafana\nLab / read-only Production",
+      "kind": "service",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/grafana"
+      }
+    },
+    {
+      "id": "am",
+      "label": "Alertmanager\nGroup, schedule, deliver",
+      "kind": "service",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/alertmanager.yml"
+      }
+    },
+    {
+      "id": "pri",
+      "label": "Primary inbox\nDurable visible + raw receipts",
+      "kind": "database",
+      "properties": {
+        "environment": "Windows / Compose UC02",
+        "trust_boundary": "Windows / Compose UC02",
+        "layer": "Windows / Compose UC02",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/monitoring_delivery.py"
+      }
+    },
+    {
+      "id": "watch",
+      "label": "Independent Watcher\nsystemd · separate OS identity",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-jenkins / UC02 isolated service",
+        "trust_boundary": "vm-jenkins / UC02 isolated service",
+        "layer": "vm-jenkins / UC02 isolated service",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/uc02-watcher.service"
+      }
+    },
+    {
+      "id": "secondary",
+      "label": "Secondary inbox\nSQLite on vm-jenkins",
+      "kind": "database",
+      "properties": {
+        "environment": "vm-jenkins / UC02 isolated service",
+        "trust_boundary": "vm-jenkins / UC02 isolated service",
+        "layer": "vm-jenkins / UC02 isolated service",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "tools/final/monitoring_delivery.py"
+      }
+    },
+    {
+      "id": "edgefixture",
+      "label": "Controlled proxy fixture\nUC02 lab namespace, independent of shared routing",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-k3s / UC02 fixture",
+        "trust_boundary": "vm-k3s / UC02 fixture",
+        "layer": "vm-k3s / UC02 fixture",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/fixture.yaml"
+      }
+    },
+    {
+      "id": "direct",
+      "label": "Direct Service witness\nOwn port; same lab Pod",
+      "kind": "service",
+      "properties": {
+        "environment": "vm-k3s / UC02 fixture",
+        "trust_boundary": "vm-k3s / UC02 fixture",
+        "layer": "vm-k3s / UC02 fixture",
+        "evidence_status": "RUNTIME_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/fixture.py"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "github-bridge",
+      "source": "github",
+      "target": "bridge",
+      "label": "HTTPS signed push / pull_request",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "bridge-jenkins",
+      "source": "bridge",
+      "target": "jenkins",
+      "label": "Private Jenkins event dispatch",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "jenkins-pr",
+      "source": "jenkins",
+      "target": "pr",
+      "label": "PR head + merge revision",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "pr-github",
+      "source": "pr",
+      "target": "github",
+      "label": "Required check status",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "jenkins-ci",
+      "source": "jenkins",
+      "target": "ci",
+      "label": "main SHA only",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "ci-oci",
+      "source": "ci",
+      "target": "oci",
+      "label": "Rootless Podman OCI + JUnit",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "oci-gate",
+      "source": "oci",
+      "target": "gate",
+      "label": "Immutable artifact + CI provenance",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "gate-trivy",
+      "source": "gate",
+      "target": "trivy",
+      "label": "Isolated scan and SBOM",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "trivy-db",
+      "source": "trivy",
+      "target": "db",
+      "label": "Read freshness and advisory data",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "gate-publisher",
+      "source": "gate",
+      "target": "publisher",
+      "label": "ALLOW / approved exception",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "publisher-ghcr",
+      "source": "publisher",
+      "target": "ghcr",
+      "label": "Scoped publish",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "verifier-ghcr",
+      "source": "verifier",
+      "target": "ghcr",
+      "label": "Independent Skopeo readback",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "publisher-verifier",
+      "source": "publisher",
+      "target": "verifier",
+      "label": "Check remote digest and platform",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "verifier-permit",
+      "source": "verifier",
+      "target": "permit",
+      "label": "Verification result + authorization binding",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "permit-cd",
+      "source": "permit",
+      "target": "cd",
+      "label": "Validated permit + job lineage",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "cd-stage",
+      "source": "cd",
+      "target": "stage",
+      "label": "Namespace-scoped write",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "stage-approval",
+      "source": "stage",
+      "target": "approval",
+      "label": "Smoke test + immutable descriptor",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "approval-prod",
+      "source": "approval",
+      "target": "prod",
+      "label": "Approved Production promotion",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "cd-prod",
+      "source": "cd",
+      "target": "prod",
+      "label": "Folder-scoped writer after approval",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "runtime-ghcr",
+      "source": "runtime",
+      "target": "ghcr",
+      "label": "Immutable pull",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "runtime-stage",
+      "source": "runtime",
+      "target": "stage",
+      "label": "k3s Pod lifecycle",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "runtime-prod",
+      "source": "runtime",
+      "target": "prod",
+      "label": "k3s Pod lifecycle",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "public-edge-prod",
+      "source": "public-edge",
+      "target": "prod",
+      "label": "HTTPS routed to Flask Service",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "windows-semantic",
+      "source": "windows",
+      "target": "semantic",
+      "label": "Compose lifecycle",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "windows-blackbox",
+      "source": "windows",
+      "target": "blackbox",
+      "label": "Compose lifecycle",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "semantic-state",
+      "source": "semantic",
+      "target": "state",
+      "label": "Fresh sample epochs",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "semantic-public-edge",
+      "source": "semantic",
+      "target": "public-edge",
+      "label": "HTTPS GET /health and /api/info",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "blackbox-public-edge",
+      "source": "blackbox",
+      "target": "public-edge",
+      "label": "HTTPS GET /health",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "semantic-edgefixture",
+      "source": "semantic",
+      "target": "edgefixture",
+      "label": "SSH over Tailscale + lab port-forward",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "semantic-direct",
+      "source": "semantic",
+      "target": "direct",
+      "label": "Private direct witness GET",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "edgefixture-direct",
+      "source": "edgefixture",
+      "target": "direct",
+      "label": "Loopback upstream except proxy fault",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "prom-semantic",
+      "source": "prom",
+      "target": "semantic",
+      "label": "Scrape metrics",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "prom-blackbox",
+      "source": "prom",
+      "target": "blackbox",
+      "label": "Scrape independent reachability",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "prom-state",
+      "source": "prom",
+      "target": "state",
+      "label": "Scrape freshness and incident state",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "graf-prom",
+      "source": "graf",
+      "target": "prom",
+      "label": "PromQL",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "state-am",
+      "source": "state",
+      "target": "am",
+      "label": "Incident transition or refresh",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "am-pri",
+      "source": "am",
+      "target": "pri",
+      "label": "Scoped webhook, visible dedup",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "state-watch",
+      "source": "state",
+      "target": "watch",
+      "label": "Authenticated heartbeats via SSH/Tailscale",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "watch-secondary",
+      "source": "watch",
+      "target": "secondary",
+      "label": "TTL and delivery-loss receipts",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    }
+  ],
+  "views": []
+}

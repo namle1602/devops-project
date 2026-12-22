@@ -1,0 +1,359 @@
+{
+  "uid": "uc02-production",
+  "title": "UC02 — Production (read-only)",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Availability and freshness",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_fresh_status{target=~\"production\"}",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "BAD",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "HEALTHY",
+                  "color": "green"
+                },
+                "-1": {
+                  "text": "NO DATA",
+                  "color": "orange"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "1 = HEALTHY, 0 = BAD, -1 = NO DATA, empty = evaluator has no current data."
+    },
+    {
+      "id": 2,
+      "title": "HTTP status",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_probe_http_code{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Status from /api/info. A value of 0 means no HTTP response. The panel clears when the sample stops being fresh."
+    },
+    {
+      "id": 3,
+      "title": "Response time",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_probe_seconds{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Semantic contract",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_probe_ok{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "title": "TLS validation",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_probe_tls{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Release version and Git SHA",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_release_info{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 7,
+      "title": "Sample age",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02:sample_age_seconds{target=~\"production\"}",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "title": "Active incidents and recovery history",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02_incident_open{target=~\"production\"}",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Các bước chuyển 0/1 tại các lần scrape. Bằng chứng delivery và recovery đầy đủ nằm trong inbox."
+    },
+    {
+      "id": 9,
+      "title": "Monitoring heartbeat age",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "uc02:heartbeat_age_seconds",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Thời gian từ heartbeat được watcher xác nhận. Inbox phụ ghi sự kiện MONITOR_LOSS khi collector ngừng."
+    },
+    {
+      "id": 10,
+      "title": "Blackbox HTTP reachability",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "probe_success{target=~\"production\"}",
+          "legendFormat": "{{target}} {{kind}}",
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu"
+        },
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}
