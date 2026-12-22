@@ -5,7 +5,7 @@ groups:
       - record: uc02:sample_age_seconds
         expr: clamp_min(time() - uc02_sample_timestamp_seconds, 0)
       - record: uc02:heartbeat_age_seconds
-        expr: clamp_min(time() - uc02_heartbeat_timestamp_seconds, 0)
+        expr: clamp_min(time() - (uc02_heartbeat_timestamp_seconds > 0), 0)
       - alert: UC02PrometheusScrapeUnavailable
         expr: up{job=~"uc02-probe|uc02-evaluator"} == 0
         for: 30s

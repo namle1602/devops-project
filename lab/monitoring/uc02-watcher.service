@@ -24,3 +24,6 @@ UMask=0077
 MemoryMax=100M
 CPUQuota=20%
 Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

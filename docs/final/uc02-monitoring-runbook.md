@@ -20,19 +20,19 @@ Lab target là Deployment/Service `uc02-fixture` trong namespace `uc02-monitorin
 | Mục tiêu detection / recovery trong contract | 120 giây |
 | B01 baseline / B02 và B03 fault | ≥240 giây và ≥16 mẫu tốt / ≥180 giây |
 
-Semantic probe duration bao gồm toàn bộ các request được thực hiện trong một epoch, đơn vị giây. TCP/TLS/HTTP timeout là giới hạn I/O cho từng request. Duration không thay thế HTTP latency riêng của một endpoint. `-1` trong panel TLS lab là không áp dụng do HTTP qua tunnel. HTTP code 0 biểu thị chưa nhận HTTP response. Mất mẫu quá 30 giây đưa availability về NO DATA. Mất chính evaluator hoặc exporter tạo khoảng trống trong Grafana. Heartbeat loss quan sát ở Secondary Inbox. Recovery chỉ hiển thị khi đủ mẫu mới và receiver nhận proof. Raw delivery retry có thể xuất hiện nhiều lần trong audit mà inbox chỉ hiển thị một lần mỗi phase.
+Panel Semantic probe duration (ms) đo thời gian của cả lượt probe, gồm mạng/TLS, đọc và xác thực phản hồi. Probe gọi /api/info trước, rồi gọi /health nếu hợp đồng của /api/info đạt. HTTP status lấy từ /api/info. Màu xanh lá cho 2xx, cam cho 4xx, đỏ cho 5xx. Khi chưa nhận HTTP response, panel hiện No HTTP response. `-1` trong panel TLS lab là không áp dụng do HTTP qua tunnel. HTTP code 0 biểu thị chưa nhận HTTP response. Mất mẫu quá 30 giây đưa availability về NO DATA. Mất chính evaluator hoặc exporter tạo khoảng trống trong Grafana. Watcher heartbeat age tính bằng giây kể từ ACK của watcher. No ACK hoặc khoảng trống cần kiểm tra watcher và đường hầm SSH. Secondary Inbox xác nhận MONITOR_LOSS. Current incident state phân biệt SERVICE_FAILURE và NO_DATA. Incident state history tách theo target, loại cảnh báo và session. Clear sau Open trong cùng session là phục hồi. Recovery chỉ hiển thị khi đủ mẫu mới và receiver nhận proof. Raw delivery retry có thể xuất hiện nhiều lần trong audit mà inbox chỉ hiển thị một lần mỗi phase.
 
 ## Vận hành từ Windows
 
-Mở PowerShell, chạy từ worktree UC02 trên D:. Bật Docker Desktop và kết nối Tailscale. Các SSH key và known-hosts hiện có được dùng tại máy vận hành. Token watcher, token fixture, token Primary và mật khẩu Grafana được giữ trong thư mục runtime riêng được Windows ACL bảo vệ, ngoài Git. Tại vm-jenkins chạy `uc02-watcher.service`. Với lab, chạy thêm `uc02-fixture-forward.service` trên vm-k3s. Service forwarder cần kubeconfig lab ngắn hạn. Khi hết hạn, chạy `sudo sh issue-forwarder.sh` trên vm-k3s trong phiên quản trị đã có, rồi restart riêng `uc02-fixture-forward.service`. Script tạo token chỉ cho ServiceAccount lab, không đưa nội dung token ra stdout.
+Mở PowerShell 7 hoặc Windows PowerShell 5.1, chạy từ worktree UC02 trên D:. Các lệnh dưới đây chạy trực tiếp trong shell hiện tại. Nếu Execution Policy chặn script, kiểm tra Get-ExecutionPolicy -List và chỉ đặt policy cho Process bằng Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned. Policy này hết hiệu lực khi đóng cửa sổ. Nếu Group Policy quản lý máy chặn script, xử lý qua quản trị viên máy. Bật Docker Desktop và kết nối Tailscale. Các SSH key và known-hosts hiện có được dùng tại máy vận hành. Token watcher, token fixture, token Primary và mật khẩu Grafana được giữ trong thư mục runtime riêng được Windows ACL bảo vệ, ngoài Git. Tại vm-jenkins, `uc02-watcher.service` phải enabled và active. Sau bảo trì, nếu cần khôi phục service, chạy `sudo systemctl enable --now uc02-watcher` trên vm-jenkins. Start kiểm tra kết nối watcher và ACK mới trước khi xác nhận phiên sẵn sàng. Với lab, chạy thêm `uc02-fixture-forward.service` trên vm-k3s. Service forwarder cần kubeconfig lab ngắn hạn. Khi hết hạn, chạy `sudo sh issue-forwarder.sh` trên vm-k3s trong phiên quản trị đã có, rồi restart riêng `uc02-fixture-forward.service`. Script tạo token chỉ cho ServiceAccount lab, không đưa nội dung token ra stdout.
 
 ```powershell
 $runtime = 'D:/Codex-Workspace/uc02-runtime'
-pwsh -File lab/monitoring/session.ps1 -Action Start -Mode lab -Runtime $runtime
-pwsh -File lab/monitoring/session.ps1 -Action Status -Runtime $runtime
+& ./lab/monitoring/session.ps1 -Action Start -Mode lab -Runtime $runtime
+& ./lab/monitoring/session.ps1 -Action Status -Runtime $runtime
 ```
 
-Nếu cần chuyển từ lab sang Production, thu evidence và stop phiên hiện hành trước khi dùng `-Mode production`. Giữ một session ID duy nhất trong vòng đời mỗi lần chạy. Start lặp lại cùng mode giữ session đang active. Khi watcher báo session khác còn active, kiểm tra máy sở hữu và kết thúc phiên đó theo đúng quy trình. Warm-up đến khi thấy mẫu mới, Heartbeat age giảm lại theo chu kỳ và inbox có positive control. Harness tự chờ baseline B01 theo contract.
+Nếu cần chuyển từ lab sang Production, thu evidence và stop phiên hiện hành trước khi dùng `-Mode production`. Giữ một session ID duy nhất trong vòng đời mỗi lần chạy. Start lặp lại cùng mode giữ session đang active. Khi watcher báo session khác còn active, kiểm tra máy sở hữu và kết thúc phiên đó theo đúng quy trình. Warm-up đến khi thấy mẫu mới, Watcher heartbeat age giảm lại theo chu kỳ và inbox có positive control. Harness tự chờ baseline B01 theo contract.
 
 | Màn hình | URL |
 |---|---|
@@ -59,8 +59,8 @@ python -u lab/monitoring/acceptance.py --runtime $runtime --output D:/Codex-Work
 Để lặp formal acceptance, bỏ đối số cuối để chạy lần lượt B01, B02-503, B02-semantic, B03, B04. B01 có 240 giây baseline và positive delivery control. B03 giữ lỗi proxy ≥180 giây và so Pod/Deployment/EndpointSlice cùng từng cặp external/direct. Luồng demo ngắn có thể chọn một hoặc hai tình huống, dùng evidence có sẵn cho các tình huống còn lại.
 
 ```powershell
-pwsh -File lab/monitoring/session.ps1 -Action Collect -Runtime $runtime -EvidenceDir D:/Codex-Workspace/uc02-runs/session-snapshot
-pwsh -File lab/monitoring/session.ps1 -Action Stop -Runtime $runtime
+& ./lab/monitoring/session.ps1 -Action Collect -Runtime $runtime -EvidenceDir D:/Codex-Workspace/uc02-runs/session-snapshot
+& ./lab/monitoring/session.ps1 -Action Stop -Runtime $runtime
 ```
 
 Stop gửi `/end` đã xác thực đến watcher rồi mới dừng Compose và tunnel theo PID đã đối chiếu. Volumes và evidence được giữ. Watcher trên vm-jenkins vẫn chạy nhẹ để đọc lịch sử và nhận session mới. Sau buổi demo cuối có thể dừng riêng watcher và port-forward bằng `systemctl stop` trên host tương ứng.

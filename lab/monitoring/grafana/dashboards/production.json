@@ -2,7 +2,7 @@
   "uid": "uc02-production",
   "title": "UC02 — Production (read-only)",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "10s",
   "time": {
@@ -28,9 +28,10 @@
         {
           "refId": "A",
           "expr": "uc02_fresh_status{target=~\"production\"}",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": true,
-          "format": "time_series"
+          "format": "time_series",
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -41,17 +42,20 @@
             {
               "type": "value",
               "options": {
+                "-1": {
+                  "text": "NO DATA",
+                  "color": "orange",
+                  "index": 0
+                },
                 "0": {
-                  "text": "BAD",
-                  "color": "red"
+                  "text": "UNHEALTHY",
+                  "color": "red",
+                  "index": 1
                 },
                 "1": {
                   "text": "HEALTHY",
-                  "color": "green"
-                },
-                "-1": {
-                  "text": "NO DATA",
-                  "color": "orange"
+                  "color": "green",
+                  "index": 2
                 }
               }
             }
@@ -59,7 +63,11 @@
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
       "description": "1 = HEALTHY, 0 = BAD, -1 = NO DATA, empty = evaluator has no current data."
     },
     {
@@ -80,24 +88,75 @@
         {
           "refId": "A",
           "expr": "uc02_probe_http_code{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": true,
-          "format": "time_series"
+          "format": "time_series",
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Không có dữ liệu"
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No HTTP response",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              },
+              {
+                "value": 100,
+                "color": "blue"
+              },
+              {
+                "value": 200,
+                "color": "green"
+              },
+              {
+                "value": 300,
+                "color": "blue"
+              },
+              {
+                "value": 400,
+                "color": "orange"
+              },
+              {
+                "value": 500,
+                "color": "red"
+              },
+              {
+                "value": 600,
+                "color": "gray"
+              }
+            ]
+          },
+          "decimals": 0
         },
         "overrides": []
       },
-      "options": {},
-      "description": "Status from /api/info. A value of 0 means no HTTP response. The panel clears when the sample stops being fresh."
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "description": "Status from /api/info: 2xx green, 4xx orange, 5xx red. Informational/redirect are blue. Missing or stale samples show No data."
     },
     {
       "id": 3,
-      "title": "Response time",
+      "title": "Semantic probe duration (ms)",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -112,20 +171,22 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "uc02_probe_seconds{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
-          "legendFormat": "{{target}} {{kind}}",
+          "expr": "1000 * (uc02_probe_seconds{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30))",
+          "legendFormat": "{{target}}",
           "instant": false,
           "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "noValue": "Không có dữ liệu"
+          "unit": "suffix: ms",
+          "noValue": "Không có dữ liệu",
+          "decimals": 0
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "description": "Elapsed wall duration of a probe epoch: /api/info and, when its contract passes, /health. Includes network/TLS, response reads and validation for the requests performed."
     },
     {
       "id": 4,
@@ -145,19 +206,41 @@
         {
           "refId": "A",
           "expr": "uc02_probe_ok{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": true,
-          "format": "time_series"
+          "format": "time_series",
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Không có dữ liệu"
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Contract failed",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Contract passed",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
     },
     {
       "id": 5,
@@ -177,19 +260,46 @@
         {
           "refId": "A",
           "expr": "uc02_probe_tls{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": true,
-          "format": "time_series"
+          "format": "time_series",
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Không có dữ liệu"
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "N/A (HTTP lab)",
+                  "color": "gray",
+                  "index": 0
+                },
+                "0": {
+                  "text": "TLS unverified",
+                  "color": "red",
+                  "index": 1
+                },
+                "1": {
+                  "text": "TLS verified",
+                  "color": "green",
+                  "index": 2
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
     },
     {
       "id": 6,
@@ -209,7 +319,7 @@
         {
           "refId": "A",
           "expr": "uc02_release_info{target=~\"production\"} and on(target) (uc02:sample_age_seconds < 30)",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": true,
           "format": "table"
         }
@@ -223,7 +333,32 @@
       },
       "options": {
         "showHeader": true
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "Value": true,
+              "Value #A": true
+            },
+            "indexByName": {
+              "target": 0,
+              "version": 1,
+              "commit": 2,
+              "Time": 3
+            },
+            "renameByName": {
+              "target": "Target",
+              "version": "Version",
+              "commit": "Git SHA"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 7,
@@ -243,7 +378,7 @@
         {
           "refId": "A",
           "expr": "uc02:sample_age_seconds{target=~\"production\"}",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": false,
           "format": "time_series"
         }
@@ -259,13 +394,13 @@
     },
     {
       "id": 8,
-      "title": "Active incidents and recovery history",
-      "type": "timeseries",
+      "title": "Incident state history",
+      "type": "state-timeline",
       "gridPos": {
-        "x": 12,
-        "y": 21,
-        "w": 12,
-        "h": 7
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -274,8 +409,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "uc02_incident_open{target=~\"production\"}",
-          "legendFormat": "{{target}} {{kind}}",
+          "expr": "label_replace(uc02_incident_open{target=~\"production\",session!=\"\"}, \"session_short\", \"${2}Z\", \"session\", \"[^-]+-([0-9]{8})T([0-9]{6})[0-9]*Z\")",
+          "legendFormat": "{{alert}} / {{session_short}}",
           "instant": false,
           "format": "time_series"
         }
@@ -283,17 +418,50 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Không có dữ liệu"
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Clear",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Open",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 80,
+            "spanNulls": false
+          }
         },
         "overrides": []
       },
-      "options": {},
-      "description": "Các bước chuyển 0/1 tại các lần scrape. Bằng chứng delivery và recovery đầy đủ nằm trong inbox."
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "description": "State transitions from the evaluator, separated by target, alert type and session. Open -> clear is recovery within the same session. A gap means no evaluator samples. Delivery and recovery receipts are in Primary Inbox."
     },
     {
       "id": 9,
-      "title": "Monitoring heartbeat age",
-      "type": "timeseries",
+      "title": "Watcher heartbeat age (s)",
+      "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 28,
@@ -307,21 +475,56 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "uc02:heartbeat_age_seconds",
-          "legendFormat": "{{target}} {{kind}}",
-          "instant": false,
-          "format": "time_series"
+          "expr": "(uc02:heartbeat_age_seconds and on(session) uc02_session_info) or on(session) (-1 * uc02_session_info)",
+          "legendFormat": "Last acknowledged heartbeat",
+          "instant": true,
+          "format": "time_series",
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "noValue": "Không có dữ liệu"
+          "unit": "suffix: s",
+          "noValue": "No ACK",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 30,
+                "color": "orange"
+              },
+              {
+                "value": 60,
+                "color": "red"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "No ACK",
+                  "color": "gray",
+                  "index": 0
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
-      "options": {},
-      "description": "Thời gian từ heartbeat được watcher xác nhận. Inbox phụ ghi sự kiện MONITOR_LOSS khi collector ngừng."
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "description": "Seconds since the evaluator last received a heartbeat ACK from vm-jenkins. No ACK means no acknowledgment yet for the current session. An empty result means evaluator metrics are unavailable. The Secondary Inbox is authoritative for MONITOR_LOSS."
     },
     {
       "id": 10,
@@ -341,19 +544,100 @@
         {
           "refId": "A",
           "expr": "probe_success{target=~\"production\"}",
-          "legendFormat": "{{target}} {{kind}}",
+          "legendFormat": "{{target}}",
           "instant": true,
-          "format": "time_series"
+          "format": "time_series",
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Không có dữ liệu"
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Unreachable",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Reachable",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 11,
+      "title": "Current incident state",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "uc02-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(uc02_incident_open{target=~\"production\",session!=\"\"}, \"session_short\", \"${2}Z\", \"session\", \"[^-]+-([0-9]{8})T([0-9]{6})[0-9]*Z\") and on(session) uc02_session_info",
+          "legendFormat": "{{target}} / {{alert}}",
+          "instant": true,
+          "format": "time_series",
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Không có dữ liệu",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Clear",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Open",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 18,
+          "valueSize": 46
+        }
+      },
+      "description": "Current evaluator state, separated by alert type. An empty result means evaluator data is unavailable."
     }
   ]
 }

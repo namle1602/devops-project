@@ -21,7 +21,7 @@ function Run-Compose {
     if ($LASTEXITCODE -ne 0) { throw "UC02 Compose command failed" }
 }
 function Get-LocalJson([int]$Port, [string]$Route) {
-    Invoke-RestMethod -TimeoutSec 6 -Uri "http://127.0.0.1:$Port/$Route"
+    Invoke-RestMethod -UseBasicParsing -TimeoutSec 6 -Uri "http://127.0.0.1:$Port/$Route"
 }
 function Ensure-Tunnel([string]$Name,[string]$Address,[int[]]$Ports) {
     $pidFile = Join-Path $Runtime "$Name.pid"
@@ -59,6 +59,24 @@ function Stop-Tunnel([string]$Name,[string]$Address) {
     Remove-Item -LiteralPath $pidFile
 }
 
+function Wait-Heartbeat([string]$Session) {
+    foreach ($attempt in 1..20) {
+        try {
+            $remote = Get-LocalJson 18994 state
+            $local = Get-LocalJson 18993 state
+            $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            if ($remote.active -and $remote.session -eq $Session -and
+                $remote.healthy_beats -gt 0 -and $remote.primary_good_beats -gt 0 -and
+                $local.session -eq $Session -and $null -ne $local.heartbeat -and
+                ($now - $local.heartbeat) -lt 30 -and $local.heartbeat -gt 0) { return }
+        } catch {
+            Write-Verbose 'Waiting for evaluator and watcher.'
+        }
+        Start-Sleep -Seconds 2
+    }
+    throw 'Fresh watcher ACK was not verified. Inspect the Watcher and SSH tunnel, then use Stop before starting a new session.'
+}
+
 switch ($Action) {
     Start {
         Ensure-Tunnel jenkins '100.112.57.6' @(18994)
@@ -66,12 +84,14 @@ switch ($Action) {
             Ensure-Tunnel k3s '100.97.32.52' @(18991,18992)
             Get-LocalJson 18991 health | Out-Null
         }
-        $remote = Get-LocalJson 18994 state
+        try { $remote = Get-LocalJson 18994 state }
+        catch { throw 'Independent Watcher is unreachable. Check uc02-watcher.service on vm-jenkins and SSH forwarding before starting UC02.' }
         if ($remote.active) {
             if (!$running -or $running.mode -ne $Mode -or $running.session -ne $remote.session) {
                 throw 'Watcher already has an active session. Close that session through its owning operator.'
             }
             Run-Compose up -d
+            Wait-Heartbeat $remote.session
             break
         }
         foreach ($name in @('watch-token','primary-token','grafana-password')) {
@@ -88,21 +108,11 @@ switch ($Action) {
         @{session=$session; mode=$Mode} | ConvertTo-Json | Set-Content -LiteralPath $statePath
         Run-Compose config --quiet
         Run-Compose up -d --build
-        foreach ($attempt in 1..18) {
-            try {
-                $remote = Get-LocalJson 18994 state
-                if ($remote.active -and $remote.session -eq $session -and
-                    $remote.healthy_beats -gt 0 -and $remote.primary_good_beats -gt 0) { break }
-            } catch [System.Net.WebException] {}
-            Start-Sleep -Seconds 2
-        }
-        if (!$remote.active -or $remote.session -ne $session -or $remote.primary_good_beats -lt 1) {
-            throw 'UC02 not active. Inspect Compose logs and use -Action Stop before retrying.'
-        }
+        Wait-Heartbeat $session
         Write-Output "Active $session. Allow warm-up before starting scenarios."
     }
     Status {
-        if (!(Test-Path -LiteralPath $sessionFile)) { Write-Output 'No local UC02 session'; break }
+        if (!$running -or !(Test-Path -LiteralPath $sessionFile)) { Write-Output 'No local UC02 session'; break }
         Run-Compose ps
         Get-LocalJson 18993 state | ConvertTo-Json -Depth 10
         Get-LocalJson 18994 state | ConvertTo-Json -Depth 10
@@ -131,12 +141,13 @@ switch ($Action) {
     Stop {
         if (!(Test-Path -LiteralPath $sessionFile) -or !$running) { Write-Output 'No local UC02 session'; break }
         Ensure-Tunnel jenkins '100.112.57.6' @(18994)
-        $remote = Get-LocalJson 18994 state
+        try { $remote = Get-LocalJson 18994 state }
+        catch { throw 'Independent Watcher is unreachable. Check uc02-watcher.service on vm-jenkins and SSH forwarding before starting UC02.' }
         if ($remote.active) {
             if ($remote.session -ne $running.session) { throw 'Active Watcher session differs from this checkout' }
             $token = [IO.File]::ReadAllText((Join-Path $Runtime 'watch-token')).Trim()
             $body = @{session=$running.session} | ConvertTo-Json -Compress
-            Invoke-RestMethod -TimeoutSec 6 -Method Post -Uri 'http://127.0.0.1:18994/end' -Body $body `
+            Invoke-RestMethod -UseBasicParsing -TimeoutSec 6 -Method Post -Uri 'http://127.0.0.1:18994/end' -Body $body `
                 -ContentType 'application/json' -Headers @{Authorization="Bearer $token"} | Out-Null
             if ((Get-LocalJson 18994 state).active) { throw 'Watcher did not acknowledge planned stop' }
         }

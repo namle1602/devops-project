@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from tools.final.monitoring_delivery import Watcher
 from tools.final.monitoring_http import Ledger
-from tools.final.monitoring_state import Track
+from tools.final.monitoring_state import Track, evaluator_metrics
 from tools.final.semantic_probe import measure, validate_info
 
 
@@ -15,6 +15,22 @@ def sample(at, ok):
 
 
 class MonitorTests(unittest.TestCase):
+    def test_heartbeat_metric_requires_real_ack(self):
+        before = evaluator_metrics("production-first", None, {"production": Track()})
+        self.assertIn('uc02_session_info{session="production-first"} 1', before)
+        self.assertNotIn("uc02_heartbeat_timestamp_seconds", before)
+        after = evaluator_metrics("production-first", 1700000000.5, {})
+        self.assertIn('uc02_heartbeat_timestamp_seconds{session="production-first"} 1700000000.5', after)
+
+    def test_incident_metrics_keep_alert_types_and_sessions_distinct(self):
+        track = Track()
+        track.fire("NO_DATA", 1)
+        metrics = evaluator_metrics("production-first", None, {"production": track})
+        self.assertIn('alert="NO_DATA",session="production-first"} 1', metrics)
+        self.assertIn('alert="SERVICE_FAILURE",session="production-first"} 0', metrics)
+        new_session = evaluator_metrics("production-next", None, {"production": Track()})
+        self.assertIn('alert="NO_DATA",session="production-next"} 0', new_session)
+
     def test_single_failure_never_fires(self):
         track = Track()
         for now, ok in [(0, True), (15, False), (30, True), (45, True), (60, True), (75, True)]:

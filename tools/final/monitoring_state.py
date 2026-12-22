@@ -54,6 +54,19 @@ class Track:
         return alert, number, "firing", 0
 
 
+def evaluator_metrics(session, beat, tracks):
+    rows = [f'uc02_session_info{{session="{session}"}} 1']
+    if beat is not None:
+        rows.append(f'uc02_heartbeat_timestamp_seconds{{session="{session}"}} {beat}')
+    for name, track in tracks.items():
+        for alert in ("SERVICE_FAILURE", "NO_DATA"):
+            opened = int(alert in track.open)
+            rows.append(f'uc02_incident_open{{target="{name}",alert="{alert}",session="{session}"}} {opened}')
+        availability = -1 if track.up is None else int(track.up)
+        rows.append(f'uc02_fresh_status{{target="{name}"}} {availability}')
+    return "\n".join(rows) + "\n"
+
+
 def run():
     root = Path(os.environ["UC02_DATA"])
     session = os.environ["UC02_SESSION"]
@@ -65,7 +78,7 @@ def run():
     targets = [x for x in ("lab_edge", "production")
                if os.environ.get("UC02_LAB" if x == "lab_edge" else "UC02_PRODUCTION") == "1"]
     tracks = {x: Track() for x in targets}
-    begin, beat, refresh = time.time(), 0, 0
+    begin, beat, refresh = time.time(), None, 0
     saved = root / f"{session}-state.json"
     trace = root / f"{session}-trace.jsonl"
     outbox = {}
@@ -120,6 +133,8 @@ def run():
                                    bearer=token)
                     if code == 200:
                         beat = time.time()
+                    elif code == 409:
+                        active = False
                 except (OSError, TimeoutError, ValueError):
                     pass
             epoch += 15
@@ -160,13 +175,7 @@ def run():
 
     def route(path, body):
         if path == "/metrics":
-            rows = [f"uc02_heartbeat_timestamp_seconds {beat}"]
-            for name, track in tracks.items():
-                for alert in ("SERVICE_FAILURE", "NO_DATA"):
-                    rows.append(f'uc02_incident_open{{target="{name}",alert="{alert}"}} {int(alert in track.open)}')
-                availability = -1 if track.up is None else int(track.up)
-                rows.append(f'uc02_fresh_status{{target="{name}"}} {availability}')
-            return 200, "\n".join(rows) + "\n"
+            return 200, evaluator_metrics(session, beat, tracks)
         if path == "/state":
             return 200, {"session": session, "heartbeat": beat, "tracks": {k: vars(v) for k, v in tracks.items()}}
         return 404, {}
