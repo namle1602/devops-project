@@ -2,7 +2,7 @@
   "uid": "uc02-lab",
   "title": "UC02 — Controlled Lab",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "editable": false,
   "refresh": "10s",
   "time": {
@@ -475,7 +475,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(uc02:heartbeat_age_seconds and on(session) uc02_session_info) or on(session) (-1 * uc02_session_info)",
+          "expr": "(uc02:heartbeat_age_seconds and on(session) topk(1, timestamp(uc02_session_info) > time() - 15)) or on(session) (-1 * (uc02_session_info and on(session) topk(1, timestamp(uc02_session_info) > time() - 15)))",
           "legendFormat": "Last acknowledged heartbeat",
           "instant": true,
           "format": "time_series",
@@ -597,7 +597,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace(uc02_incident_open{target=~\"lab_edge|lab_direct\",session!=\"\"}, \"session_short\", \"${2}Z\", \"session\", \"[^-]+-([0-9]{8})T([0-9]{6})[0-9]*Z\") and on(session) uc02_session_info",
+          "expr": "label_replace(uc02_incident_open{target=~\"lab_edge|lab_direct\",session!=\"\"}, \"session_short\", \"${2}Z\", \"session\", \"[^-]+-([0-9]{8})T([0-9]{6})[0-9]*Z\") and on(session) topk(1, timestamp(uc02_session_info) > time() - 15)",
           "legendFormat": "{{target}} / {{alert}}",
           "instant": true,
           "format": "time_series",
