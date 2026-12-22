@@ -1,0 +1,180 @@
+"""Evaluate ordered fresh samples and transport incident transitions via Alertmanager."""
+import json
+import os
+from pathlib import Path
+from threading import Thread
+import time
+
+from tools.final.monitoring_http import call, iso, secret, serve
+
+
+class Track:
+    def __init__(self):
+        self.last = None
+        self.first_bad = None
+        self.good = 0
+        self.up = None
+        self.open = {}
+        self.sequence = 0
+        self.reason = "waiting"
+
+    def evaluate(self, now, sample, begin):
+        changes = []
+        fresh = sample and -2 <= now - sample["at"] <= 30
+        if fresh and (self.last is None or self.last < sample["at"]):
+            contiguous = self.last is None or sample["at"] - self.last <= 18
+            self.last = sample["at"]
+            self.reason = sample["reason"]
+            self.up = sample["ok"]
+            if self.up:
+                self.good = (self.good if contiguous else 0) + 1
+                self.first_bad = None
+            else:
+                self.good = 0
+                if not contiguous or self.first_bad is None:
+                    self.first_bad = self.last
+        missing = now - (begin if self.last is None else self.last) >= 30
+        if missing:
+            self.up, self.first_bad, self.good = None, None, 0
+        if missing and "NO_DATA" not in self.open:
+            changes.append(self.fire("NO_DATA", now))
+        if not missing and self.up is False and self.first_bad is not None and now - self.first_bad >= 45:
+            if "SERVICE_FAILURE" not in self.open:
+                changes.append(self.fire("SERVICE_FAILURE", now))
+        if not missing and self.good >= 4:
+            for name, number in list(self.open.items()):
+                changes.append((name, number, "resolved", self.good))
+                self.open.pop(name)
+        return changes
+
+    def fire(self, alert, now):
+        self.sequence += 1
+        number = f"{int(now * 1000)}-{self.sequence}"
+        self.open[alert] = number
+        return alert, number, "firing", 0
+
+
+def run():
+    root = Path(os.environ["UC02_DATA"])
+    session = os.environ["UC02_SESSION"]
+    probe = "http://probe:8080/samples"
+    alertmanager = "http://alertmanager:9093/api/v2/alerts"
+    primary = "http://primary:8080/health"
+    watcher = os.environ["WATCH_URL"]
+    token = secret("UC02_WATCH_TOKEN_FILE")
+    targets = [x for x in ("lab_edge", "production")
+               if os.environ.get("UC02_LAB" if x == "lab_edge" else "UC02_PRODUCTION") == "1"]
+    tracks = {x: Track() for x in targets}
+    begin, beat, refresh = time.time(), 0, 0
+    saved = root / f"{session}-state.json"
+    trace = root / f"{session}-trace.jsonl"
+    outbox = {}
+    if saved.exists():
+        state = json.loads(saved.read_text())
+        for name, data in state["tracks"].items():
+            if name in tracks:
+                tracks[name].__dict__.update(data)
+        outbox.update(state["outbox"])
+
+    def event(data):
+        with trace.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"at": time.time(), **data}) + "\n")
+
+    def preserve():
+        scratch = saved.with_suffix(".tmp")
+        scratch.write_text(json.dumps({"tracks": {k: vars(v) for k, v in tracks.items()}, "outbox": outbox}))
+        scratch.replace(saved)
+
+    def query(url):
+        try:
+            code, raw = call(url)
+            return json.loads(raw) if code == 200 else {}
+        except (OSError, TimeoutError, ValueError):
+            return {}
+
+    def publish(now, target, track, alert, number, phase, good):
+        outbox[f"{target}/{number}"] = {
+            "labels": {"alertname": alert, "uc02": "true", "target": target, "session": session,
+                       "incident": target + "-" + number},
+            "annotations": {"phase": "recovered" if phase == "resolved" else "open",
+                            "good_samples": str(good), "reason": track.reason},
+            "startsAt": iso(int(number.split("-")[0]) / 1000),
+            "endsAt": iso(now + (0 if phase == "resolved" else 300)),
+        }
+
+    def watch():
+        nonlocal beat
+        epoch = time.monotonic()
+        active = False
+        while True:
+            if not active:
+                try:
+                    code, _ = call(watcher + "/start", {"session": session}, bearer=token)
+                    active = code == 200
+                except (OSError, TimeoutError, ValueError):
+                    pass
+            if active:
+                try:
+                    code, _ = call(watcher + "/heartbeat",
+                                   {"session": session, "primary_ok": query(primary).get("status") == "healthy"},
+                                   bearer=token)
+                    if code == 200:
+                        beat = time.time()
+                except (OSError, TimeoutError, ValueError):
+                    pass
+            epoch += 15
+            time.sleep(max(1, epoch - time.monotonic()))
+
+    def poll():
+        nonlocal refresh
+        seen = {}
+        while True:
+            began = time.monotonic()
+            samples = query(probe)
+            now = time.time()
+            for name, sample in samples.items():
+                if seen.get(name) != sample["at"]:
+                    event({"event": "sample", **sample})
+                    seen[name] = sample["at"]
+            for name, track in tracks.items():
+                sample = samples.get(name)
+                for alert, number, phase, good in track.evaluate(now, sample, begin):
+                    publish(now, name, track, alert, number, phase, good)
+                    event({"event": "transition", "target": name, "alert": alert, "id": number,
+                           "status": phase, "good_samples": good, "last_sample": track.last,
+                           "first_bad": track.first_bad})
+            if now >= refresh:
+                refresh = now + 15
+                for name, track in tracks.items():
+                    for alert, number in track.open.items():
+                        publish(now, name, track, alert, number, "firing", 0)
+            if outbox:
+                try:
+                    code, _ = call(alertmanager, list(outbox.values()))
+                    if code == 200:
+                        outbox.clear()
+                except (OSError, TimeoutError, ValueError):
+                    pass
+            preserve()
+            time.sleep(max(0.05, 1 - (time.monotonic() - began)))
+
+    def route(path, body):
+        if path == "/metrics":
+            rows = [f"uc02_heartbeat_timestamp_seconds {beat}"]
+            for name, track in tracks.items():
+                for alert in ("SERVICE_FAILURE", "NO_DATA"):
+                    rows.append(f'uc02_incident_open{{target="{name}",alert="{alert}"}} {int(alert in track.open)}')
+                availability = -1 if track.up is None else int(track.up)
+                rows.append(f'uc02_fresh_status{{target="{name}"}} {availability}')
+            return 200, "\n".join(rows) + "\n"
+        if path == "/state":
+            return 200, {"session": session, "heartbeat": beat, "tracks": {k: vars(v) for k, v in tracks.items()}}
+        return 404, {}
+
+    Thread(target=watch, daemon=True).start()
+    Thread(target=poll, daemon=True).start()
+    serve("0.0.0.0", 8080, route)
+
+
+if __name__ == "__main__":
+    run()
