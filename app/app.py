@@ -67,7 +67,7 @@ HTML = """
             color: var(--text);
             font-family: Arial, Helvetica, sans-serif;
             line-height: 1.5;
-            background-color: #FFF3E0;
+            background-color: #BBDEFB;
         }
 
         .container {
