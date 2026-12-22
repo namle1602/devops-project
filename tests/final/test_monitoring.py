@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from tools.final.monitoring_delivery import Watcher
 from tools.final.monitoring_http import Ledger
-from tools.final.monitoring_state import Track, evaluator_metrics
+from tools.final.monitoring_state import Track, evaluator_metrics, mail_event
+from tools.final.watcher_email import WatcherMail, message, submit
 from tools.final.semantic_probe import measure, validate_info
 
 
@@ -30,6 +31,66 @@ class MonitorTests(unittest.TestCase):
         self.assertIn('alert="SERVICE_FAILURE",session="production-first"} 0', metrics)
         new_session = evaluator_metrics("production-next", None, {"production": Track()})
         self.assertIn('alert="NO_DATA",session="production-next"} 0', new_session)
+
+    def test_email_events_are_distinct_and_do_not_guess_metadata(self):
+        original = {
+            "labels": {"session": "lab-smtp", "target": "lab_edge", "alertname": "SERVICE_FAILURE",
+                       "incident": "lab_edge-1000-1", "uc02": "true"},
+            "annotations": {"phase": "open", "reason": "invalid_body", "good_samples": "0"},
+            "startsAt": "1970-01-01T00:00:01+00:00",
+        }
+        firing = mail_event(original, "firing", {"code": 200, "reason": "invalid_body", "ok": False}, 2)
+        self.assertEqual(firing["labels"]["mail_event"], "FIRING")
+        self.assertEqual(firing["annotations"]["semantic_contract"], "FAIL")
+        self.assertEqual(firing["annotations"]["release_version"], "Unknown")
+        self.assertEqual(firing["annotations"]["http_status"], "200")
+        resolved = mail_event(original, "resolved", {"code": 200, "ok": True, "version": "fixture"}, 10)
+        self.assertEqual(resolved["labels"]["mail_event"], "RESOLVED")
+        self.assertEqual(firing["labels"]["incident"], resolved["labels"]["incident"])
+        self.assertEqual(resolved["annotations"]["semantic_contract"], "PASS")
+
+    def test_mail_spool_deduplicates_and_records_submission_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key = "lab-smtp/MONITOR_LOSS/1000/firing"
+            event = {"session": "lab-smtp", "alert": "MONITOR_LOSS", "incident": "1000",
+                     "status": "firing", "last_heartbeat": 0}
+            ledger = Ledger(root / "test.sqlite", mail=True)
+            ledger.event(1, event, key, mail=True)
+            ledger.event(2, event, key, mail=True)
+            file = root / "credential"
+            file.write_text("test-only", encoding="ascii")
+            worker = WatcherMail(root / "test.sqlite", file)
+            with patch("tools.final.watcher_email.submit", return_value=("accepted", 250)) as send:
+                worker.process_due(3)
+                worker.process_due(4)
+            send.assert_called_once()
+            self.assertEqual(ledger.mail_rows("lab-smtp")[0]["smtp_code"], 250)
+            self.assertEqual(ledger.mail_rows("lab-smtp")[0]["state"], "accepted")
+
+    def test_lost_smtp_data_ack_is_not_retried(self):
+        from smtplib import SMTPServerDisconnected
+
+        with patch("tools.final.watcher_email.smtplib.SMTP") as client:
+            smtp = client.return_value
+            smtp.mail.return_value = (250, b"ok")
+            smtp.rcpt.return_value = (250, b"ok")
+            smtp.data.side_effect = SMTPServerDisconnected()
+            event = {"session": "lab-smtp", "alert": "MONITOR_LOSS", "incident": "1000",
+                     "status": "firing", "at": 1, "last_heartbeat": 0}
+            self.assertEqual(submit(message("lab-smtp/MONITOR_LOSS/1000/firing", event), "test-only"),
+                             ("unknown", None))
+            smtp.starttls.assert_called_once()
+
+    def test_email_watcher_planned_end_has_no_mail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            watcher = Watcher(Path(tmp), email_available=True)
+            request = {"session": "lab-smtp", "email": True}
+            with patch("tools.final.monitoring_delivery.time.time", return_value=1):
+                self.assertEqual(watcher.route("/start", request)[0], 200)
+                self.assertEqual(watcher.route("/end", request)[0], 200)
+            watcher.tick(120)
+            self.assertEqual(watcher.ledger.mail_rows("lab-smtp"), [])
 
     def test_single_failure_never_fires(self):
         track = Track()

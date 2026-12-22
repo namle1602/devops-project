@@ -5,23 +5,35 @@ param(
     [ValidateSet('lab','production')]
     [string]$Mode = 'lab',
     [string]$Runtime = 'D:/Codex-Workspace/uc02-runtime',
-    [string]$EvidenceDir
+    [string]$EvidenceDir,
+    [switch]$EnableEmail
 )
 
 $ErrorActionPreference = 'Stop'
 $Runtime = (Resolve-Path -LiteralPath $Runtime).Path.Replace('\','/')
 $sessionFile = Join-Path $Runtime 'session.env'
 $compose = Join-Path $PSScriptRoot 'compose.yaml'
+$emailCompose = Join-Path $PSScriptRoot 'compose.email.yaml'
 $statePath = Join-Path $Runtime 'session-local.json'
 $running = if (Test-Path -LiteralPath $statePath) {
     Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
 }
 function Run-Compose {
-    & docker compose --env-file $sessionFile -f $compose @args
+    $composeFiles = @('-f',$compose)
+    if ($running.email) { $composeFiles += @('-f',$emailCompose) }
+    & docker compose --env-file $sessionFile @composeFiles @args
     if ($LASTEXITCODE -ne 0) { throw "UC02 Compose command failed" }
 }
 function Get-LocalJson([int]$Port, [string]$Route) {
     Invoke-RestMethod -UseBasicParsing -TimeoutSec 6 -Uri "http://127.0.0.1:$Port/$Route"
+}
+function Get-SessionReceipts([int]$Port,[string]$Route,[string]$Session) {
+    try { $rows = Get-LocalJson $Port "${Route}?session=$Session" }
+    catch {
+        if (!$_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 404) { throw }
+        $rows = Get-LocalJson $Port $Route
+    }
+    $rows | Where-Object { $_.session -eq $Session }
 }
 function Ensure-Tunnel([string]$Name,[string]$Address,[int[]]$Ports) {
     $pidFile = Join-Path $Runtime "$Name.pid"
@@ -90,6 +102,7 @@ switch ($Action) {
             if (!$running -or $running.mode -ne $Mode -or $running.session -ne $remote.session) {
                 throw 'Watcher already has an active session. Close that session through its owning operator.'
             }
+            if ($EnableEmail -and !$running.email) { throw 'Stop this session before enabling email.' }
             Run-Compose up -d
             Wait-Heartbeat $remote.session
             break
@@ -99,13 +112,17 @@ switch ($Action) {
                 throw "Missing UC02 protected file $name"
             }
         }
+        if ($EnableEmail -and !(Test-Path -LiteralPath (Join-Path $Runtime 'smtp/alertmanager-password') -PathType Leaf)) {
+            throw 'Run provision-email.ps1 before enabling email.'
+        }
         $session = $Mode + '-' + [DateTimeOffset]::UtcNow.ToString('yyyyMMddTHHmmssffffZ')
         $lab = [int]($Mode -eq 'lab')
         $production = 1 - $lab
         @((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'images.env')), "UC02_RUNTIME=$Runtime",
             "UC02_MODE=$Mode", "UC02_SESSION=$session", "UC02_LAB=$lab", "UC02_PRODUCTION=$production") |
             Set-Content -LiteralPath $sessionFile -Encoding ascii
-        @{session=$session; mode=$Mode} | ConvertTo-Json | Set-Content -LiteralPath $statePath
+        $running = [pscustomobject]@{session=$session; mode=$Mode; email=[bool]$EnableEmail}
+        $running | ConvertTo-Json | Set-Content -LiteralPath $statePath
         Run-Compose config --quiet
         Run-Compose up -d --build
         Wait-Heartbeat $session
@@ -127,7 +144,7 @@ switch ($Action) {
         Get-LocalJson 18994 state | ConvertTo-Json -Depth 15 | Set-Content (Join-Path $EvidenceDir 'watcher.json')
         foreach ($inbox in @(@{Name='primary'; Port=18995},@{Name='secondary'; Port=18994})) {
             foreach ($route in @('receipts','audit')) {
-                $rows = @(Get-LocalJson $inbox.Port $route | Where-Object session -eq $running.session)
+                $rows = @(Get-SessionReceipts $inbox.Port $route $running.session)
                 ConvertTo-Json -InputObject $rows -Depth 15 |
                     Set-Content (Join-Path $EvidenceDir ($inbox.Name+"-$route.json"))
             }

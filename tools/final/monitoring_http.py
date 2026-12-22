@@ -45,24 +45,52 @@ def iso(epoch):
 
 
 class Ledger:
-    def __init__(self, path):
+    def __init__(self, path, *, mail=False):
         self.path = path
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("create table if not exists audit (seq integer primary key, at real, data text)")
             db.execute("create table if not exists visible (key text primary key, at real, data text)")
 
-    def event(self, at, payload, key=None):
+            if mail:
+                db.execute("""create table if not exists mail (
+                    key text primary key, payload text, created_at real, due real,
+                    attempts integer default 0, state text default 'pending', finished_at real, smtp_code integer
+                )""")
+                db.execute("""create table if not exists mail_attempt (
+                    key text, at real, state text, smtp_code integer
+                )""")
+
+    def event(self, at, payload, key=None, *, mail=False):
         raw = json.dumps(payload, separators=(",", ":"))
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("insert into audit(at,data) values (?,?)", (at, raw))
             if key:
                 db.execute("insert or ignore into visible values (?,?,?)", (key, at, raw))
 
-    def rows(self, audit=False):
+            if mail:
+                db.execute("insert or ignore into mail(key,payload,created_at,due) values (?,?,?,?)",
+                           (key, json.dumps({**payload, "at": at}), at, at))
+
+    def mail_rows(self, session):
+        with closing(sqlite3.connect(self.path)) as db:
+            result = []
+            rows = db.execute("""select m.key, m.created_at, m.state, m.attempts, m.finished_at, m.smtp_code
+                                 from mail m where substr(m.key,1,instr(m.key,'/')-1)=?
+                                 order by m.rowid""", (session,))
+            for key, created, status, attempts, finished, code in rows:
+                delivery = db.execute("select at,state,smtp_code from mail_attempt where key=? order by rowid", (key,))
+                result.append({"key": key, "created_at": created, "state": status, "attempts": attempts,
+                               "finished_at": finished, "smtp_code": code,
+                               "history": [{"at": at, "state": phase, "smtp_code": value}
+                                           for at, phase, value in delivery]})
+            return result
+
+    def rows(self, audit=False, session=None):
         table = "audit" if audit else "visible"
         with closing(sqlite3.connect(self.path)) as db, db:
-            return [{"at": t, **json.loads(data)} for t, data in db.execute(
+            rows = [{"at": t, **json.loads(data)} for t, data in db.execute(
                 f"select at,data from {table} order by rowid")]
+            return rows if session is None else [r for r in rows if r.get("session") == session]
 
 
 def serve(host, port, dispatch, token=None):

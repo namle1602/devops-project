@@ -4,7 +4,7 @@
 
 Máy Windows chạy Docker Compose `uc02-monitoring` với Prometheus, Grafana, Blackbox Exporter, Alertmanager, Python Semantic Probe, evaluator và Primary Inbox. Blackbox kiểm tra reachability riêng. Semantic Probe đọc `/api/info` và `/health`, xác thực TLS cho Production và kiểm tra HTTP, JSON, application, environment, version và Git SHA. Lab dùng marker cố định. Production ghi marker quan sát và đối chiếu với release đã biết trong nghiệm thu. Grafana chỉ bind loopback. SQLite của hai inbox lưu cả lần nhận thô và lần hiển thị theo khóa `session/incident/phase`.
 
-Watcher và Secondary Inbox chạy chung một service systemd độc lập trên vm-jenkins, cùng failure domain với nhau. Hai thành phần vẫn hoạt động khi collector/Primary Inbox trên Windows dừng. Phạm vi nghiệm thu không bao gồm mất vm-jenkins, đồng thời mất hai host hoặc mất toàn Tailnet. Receiver là hai inbox lab có receipt đọc được. Kênh Email và Telegram nằm ngoài tích hợp này.
+Watcher và Secondary Inbox chạy chung một service systemd độc lập trên vm-jenkins, cùng failure domain với nhau. Hai thành phần vẫn hoạt động khi collector/Primary Inbox trên Windows dừng. Phạm vi nghiệm thu không bao gồm mất vm-jenkins, đồng thời mất hai host hoặc mất toàn Tailnet. Hai inbox lưu receipt tại từng host. B5 bổ sung hai đường SMTP chọn bật theo phiên. Hai đường dùng chung nhà cung cấp Gmail. Lớp nghiệm thu nhận thư cần bằng chứng trong hộp thư Gmail.
 
 Lab target là Deployment/Service `uc02-fixture` trong namespace `uc02-monitoring-lab`. Port 8081 mô phỏng edge riêng, chuyển tiếp tới ứng dụng trên 8080. Direct witness đi cổng khác tới cùng Pod. Cả hai đường dùng SSH xuyên Tailnet, qua port-forward giới hạn namespace. Điều này phân biệt hỏng proxy fixture với lỗi ứng dụng trong phép thử. Hỏng tuyến SSH chung làm mất cả hai đường và không đủ điều kiện để suy luận B03. Production probe dùng HTTPS công khai theo DNS hiện hành. Monitoring không sở hữu Kubernetes writer.
 
@@ -42,6 +42,23 @@ Nếu cần chuyển từ lab sang Production, thu evidence và stop phiên hi�
 | Secondary Inbox | http://127.0.0.1:18994/receipts |
 | Alertmanager | http://127.0.0.1:19093 |
 | Prometheus Targets | http://127.0.0.1:19090/targets |
+
+## Phiên email B5
+
+[Nhập và xoay App Password](uc02-email-credentials.md) trước khi bật email. Chỉ thực hiện thử lỗi với session lab. Chạy lệnh từ PowerShell 5.1 hoặc PowerShell 7:
+
+```powershell
+$runtime = 'D:/Codex-Workspace/uc02-runtime'
+& ./lab/monitoring/session.ps1 -Action Start -Mode lab -EnableEmail -Runtime $runtime
+python -u lab/monitoring/acceptance_email.py --runtime $runtime --output D:/Codex-Workspace/uc02-runs/b5-session
+& ./lab/monitoring/session.ps1 -Action Stop -Runtime $runtime
+```
+
+Các subject demo bắt đầu bằng `[UC02 LAB]`. Đối chiếu FIRING/RESOLVED của từng Incident ID với receipt trong Primary Inbox, hoặc với `/mail-audit?session=<id>` trên Watcher. Short demo có thể chọn một kịch bản B02 trong phần bên dưới khi session đã bật email. Email RESOLVED đến sau bốn mẫu tốt được xác minh. Duy trì một lỗi quan sát trong cửa sổ demo để kiểm tra deduplication. Khi dừng evaluator và Alertmanager trong test E06, Watcher vẫn xử lý heartbeat và gửi qua Gmail khi đường phụ hoạt động.
+
+Nếu Inbox hiện rỗng, truy vấn `/receipts?session=<id>` với ID của lượt demo và kiểm tra `/audit?session=<id>` nếu cần. Phiên Production hoặc phiên mới có thể có 0 receipt dù demo lab đã giao nhận trước đó. Email mang trạng thái SMTP được chấp nhận có thể vẫn phải tìm trong Gmail Spam hoặc All Mail. Mã SMTP 535 yêu cầu kiểm tra tài khoản gửi và App Password tương ứng. STARTTLS lỗi cần kiểm tra DNS, TCP 587 và hostname certificate. Nếu watcher mất kết nối do Gmail đổi IP, áp dụng hướng dẫn làm mới danh sách IP trong tài liệu credential.
+
+Có thể bật phiên Production bằng cách đổi `-Mode lab` thành `-Mode production` sau khi đã dừng phiên lab. Production chỉ được giám sát qua endpoint read-only. Chờ ảnh chụp hoặc xác nhận nhận thư từ người nhận trước khi báo PASS giao nhận end-to-end.
 
 ## Demo trực tiếp
 

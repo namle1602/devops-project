@@ -1,0 +1,8 @@
+services:
+  evaluator:
+    environment:
+      UC02_EMAIL: "1"
+  alertmanager:
+    volumes:
+      - ./alertmanager.email.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ${UC02_RUNTIME:?runtime dir required}/smtp/alertmanager-password:/run/uc02/smtp-password:ro

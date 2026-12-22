@@ -262,15 +262,15 @@
     </mxGraphModel>
   </diagram>
   <diagram id="monitor" name="3. UC02 monitoring domains">
-    <mxGraphModel page="1" pageScale="1" pageWidth="1610" pageHeight="820" background="#ffffff" grid="1">
+    <mxGraphModel page="1" pageScale="1" pageWidth="2050" pageHeight="820" background="#ffffff" grid="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="title" value="3. UC02 monitoring domains" style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontStyle=1;fontSize=27;" vertex="1" parent="1">
           <mxGeometry x="32" y="15" width="1546" height="43" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Windows external monitoring, a controlled lab fixture and an independent receiver path." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="32" y="59" width="1546" height="22" as="geometry" />
+        <mxCell id="subtitle" value="Read-only monitoring of Azure and two SMTP paths with a shared Gmail dependency." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="32" y="59" width="1920" height="22" as="geometry" />
         </mxCell>
         <mxCell id="zone-0" value="Windows · Docker Desktop / WSL2 · Compose uc02-monitoring" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#edf1f8;strokeColor=#647e9a;opacity=49;fontSize=14;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="32" y="108" width="1065" height="461" as="geometry" />
@@ -283,6 +283,9 @@
         </mxCell>
         <mxCell id="line-0" value="Start session" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="windows" target="semantic" data-model-id="windows-semantic">
           <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="zone-mail" value="Gmail · external shared dependency" vertex="1" parent="1" style="rounded=1;container=1;collapsible=0;recursiveResize=0;arcSize=5;html=1;verticalAlign=top;align=left;spacingTop=10;spacingLeft=14;fillColor=#fff1db;strokeColor=#ac773b;opacity=49;fontSize=14;fontStyle=1;">
+          <mxGeometry x="1628" y="108" width="385" height="444" as="geometry" />
         </mxCell>
         <mxCell id="line-1" value="Fresh epochs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#3e5970;fontSize=11;labelBackgroundColor=#ffffff;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="semantic" target="state" data-model-id="semantic-state">
           <mxGeometry relative="1" as="geometry" />
@@ -364,7 +367,7 @@
             <mxGeometry x="385" y="172" width="220" height="68" as="geometry" />
           </mxCell>
         </object>
-        <object id="am" label="&lt;b&gt;Alertmanager&lt;/b&gt;&lt;br&gt;Grouped alert delivery" data-model-id="am" data-source="lab/monitoring/alertmanager.yml" data-trust-boundary="Windows / Compose UC02">
+        <object id="am" label="&lt;b&gt;Alertmanager&lt;/b&gt;&lt;br&gt;Grouped Inbox and SMTP delivery" data-model-id="am" data-source="lab/monitoring/alertmanager.email.yml" data-trust-boundary="Windows / Compose UC02">
           <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
             <mxGeometry x="742" y="172" width="220" height="68" as="geometry" />
           </mxCell>
@@ -384,7 +387,7 @@
             <mxGeometry x="742" y="306" width="220" height="68" as="geometry" />
           </mxCell>
         </object>
-        <object id="watch" label="&lt;b&gt;Independent Watcher&lt;/b&gt;&lt;br&gt;Heartbeat TTL · separate OS identity" data-model-id="watch" data-source="lab/monitoring/uc02-watcher.service" data-trust-boundary="vm-jenkins / UC02 isolated service">
+        <object id="watch" label="&lt;b&gt;Independent Watcher&lt;/b&gt;&lt;br&gt;Heartbeat and SMTP spool" data-model-id="watch" data-source="tools/final/watcher_email.py" data-trust-boundary="vm-jenkins / UC02 isolated service">
           <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#a86b76;fillColor=#faebed;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
             <mxGeometry x="75" y="172" width="260" height="68" as="geometry" />
           </mxCell>
@@ -409,8 +412,33 @@
             <mxGeometry x="742" y="52" width="220" height="68" as="geometry" />
           </mxCell>
         </object>
-        <mxCell id="foot" value="The Watcher and Secondary Inbox share vm-jenkins. The independent path covers collector and primary-receiver failures on Windows." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="32" y="766" width="1546" height="29" as="geometry" />
+        <mxCell id="foot" value="The watcher and Secondary Inbox share vm-jenkins. Both SMTP routes depend on Gmail. SMTP acceptance and arrival in the inbox are tracked separately." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="32" y="766" width="1920" height="29" as="geometry" />
+        </mxCell>
+        <object id="gmail-smtp" label="&lt;b&gt;Gmail SMTP&lt;/b&gt;&lt;br&gt;Port 587 · verified STARTTLS" data-model-id="gmail-smtp" data-source="lab/monitoring/alertmanager.email.yml" data-trust-boundary="Gmail provider">
+          <mxCell vertex="1" parent="zone-mail" style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;">
+            <mxGeometry x="51" y="172" width="280" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="operator-inbox" label="&lt;b&gt;Administrator Gmail inbox&lt;/b&gt;&lt;br&gt;Receives FIRING and RESOLVED" data-model-id="operator-inbox" data-source="docs/final/uc02-email-credentials.md" data-trust-boundary="Operator Gmail">
+          <mxCell vertex="1" parent="zone-mail" style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;">
+            <mxGeometry x="51" y="305" width="280" height="68" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="am-gmail-smtp" value="STARTTLS · Alertmanager App Password" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#415d73;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0.2;entryY=1;" edge="1" parent="1" source="am" target="gmail-smtp" data-model-id="am-gmail-smtp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1065" y="314" />
+              <mxPoint x="1065" y="380" />
+              <mxPoint x="1735" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="watch-gmail-smtp" value="STARTTLS · Watcher App Password" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#415d73;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="watch" target="gmail-smtp" data-model-id="watch-gmail-smtp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gmail-smtp-operator-inbox" value="Inbox delivery" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.35;strokeColor=#415d73;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="gmail-smtp" target="operator-inbox" data-model-id="gmail-smtp-operator-inbox">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

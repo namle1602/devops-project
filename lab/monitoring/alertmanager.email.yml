@@ -1,0 +1,48 @@
+route:
+  receiver: uc02-primary
+  group_by: [session, target, alertname, incident, mail_event]
+  group_wait: 5s
+  group_interval: 15s
+  repeat_interval: 10m
+  routes:
+    - receiver: uc02-smtp
+      matchers: ['uc02="true"', 'mail_event=~"FIRING|RESOLVED"']
+receivers:
+  - name: uc02-primary
+    webhook_configs:
+      - url: http://primary:8080/webhook
+        send_resolved: true
+        http_config:
+          authorization:
+            credentials_file: /run/uc02/primary-token
+  - name: uc02-smtp
+    email_configs:
+      - to: lehoangnam3678@gmail.com
+        from: alerting502@gmail.com
+        smarthost: smtp.gmail.com:587
+        auth_username: alerting502@gmail.com
+        auth_password_file: /run/uc02/smtp-password
+        require_tls: true
+        # The evaluator submits FIRING and validated RESOLVED as distinct,
+        # short-lived notification events. A lease expiry must never send mail.
+        send_resolved: false
+        headers:
+          Subject: '[UC02 {{ .CommonLabels.environment }}] {{ .CommonLabels.mail_event }} {{ .CommonLabels.alertname }} {{ .CommonLabels.incident }}'
+        html: ""
+        text: |-
+          Environment: {{ .CommonLabels.environment }}
+          Session: {{ .CommonLabels.session }}
+          Alert type: {{ .CommonLabels.alertname }}
+          Incident: {{ .CommonLabels.incident }}
+          State: {{ .CommonLabels.mail_event }}
+          Detected at (UTC): {{ .CommonAnnotations.detected_at }}
+          Transition at (UTC): {{ .CommonAnnotations.transition_at }}
+          Target: {{ .CommonLabels.target }}
+          HTTP status (/api/info): {{ .CommonAnnotations.http_status }}
+          Semantic contract: {{ .CommonAnnotations.semantic_contract }}
+          Release version: {{ .CommonAnnotations.release_version }}
+          Reason: {{ .CommonAnnotations.reason }}
+          Fresh healthy samples: {{ .CommonAnnotations.good_samples }}
+
+          Review Grafana and the UC02 Primary Inbox on the monitoring workstation.
+          LAB events refer to the isolated fixture. Production monitoring is read-only.

@@ -67,12 +67,34 @@ def evaluator_metrics(session, beat, tracks):
     return "\n".join(rows) + "\n"
 
 
+def mail_event(original, phase, sample, now):
+    """Map a committed incident transition to one Alertmanager email event."""
+    labels = original["labels"]
+    status = int(sample.get("code", 0)) if sample and (labels["alertname"] != "NO_DATA" or phase == "resolved") else 0
+    usable = sample if status else {}
+    predicate = usable.get("ok")
+    semantic = "PASS" if predicate else (
+        "FAIL" if usable.get("reason") in {"invalid_body", "health_contract"} else "UNKNOWN")
+    version = usable.get("version", "Unknown")
+    event_type = phase.upper()
+    return {
+        "labels": {**labels, "mail_event": event_type,
+                   "environment": "PRODUCTION" if labels["target"] == "production" else "LAB"},
+        "annotations": {**original["annotations"], "detected_at": original["startsAt"],
+                        "transition_at": iso(now), "http_status": str(status) if status else "Unknown",
+                        "semantic_contract": semantic, "release_version": version},
+        "startsAt": iso(now),
+        "endsAt": iso(now + 300),
+    }
+
+
 def run():
     root = Path(os.environ["UC02_DATA"])
     session = os.environ["UC02_SESSION"]
     probe = "http://probe:8080/samples"
     alertmanager = "http://alertmanager:9093/api/v2/alerts"
     primary = "http://primary:8080/health"
+    email_enabled = os.environ.get("UC02_EMAIL") == "1"
     watcher = os.environ["WATCH_URL"]
     token = secret("UC02_WATCH_TOKEN_FILE")
     targets = [x for x in ("lab_edge", "production")
@@ -105,8 +127,9 @@ def run():
         except (OSError, TimeoutError, ValueError):
             return {}
 
-    def publish(now, target, track, alert, number, phase, good):
-        outbox[f"{target}/{number}"] = {
+    def publish(now, target, track, alert, number, phase, good, sample=None, transition=False):
+        key = f"{target}/{number}"
+        outbox[key] = {
             "labels": {"alertname": alert, "uc02": "true", "target": target, "session": session,
                        "incident": target + "-" + number},
             "annotations": {"phase": "recovered" if phase == "resolved" else "open",
@@ -115,6 +138,20 @@ def run():
             "endsAt": iso(now + (0 if phase == "resolved" else 300)),
         }
 
+        if email_enabled and transition:
+            outbox[f"{key}/mail/{phase}"] = mail_event(outbox[key], phase, sample, now)
+
+    def primary_available():
+        if query(primary).get("status") != "healthy":
+            return False
+        if not email_enabled:
+            return True
+        try:
+            status, _ = call("http://alertmanager:9093/-/ready")
+            return status == 200
+        except (OSError, TimeoutError, ValueError):
+            return False
+
     def watch():
         nonlocal beat
         epoch = time.monotonic()
@@ -122,14 +159,14 @@ def run():
         while True:
             if not active:
                 try:
-                    code, _ = call(watcher + "/start", {"session": session}, bearer=token)
+                    code, _ = call(watcher + "/start", {"session": session, "email": email_enabled}, bearer=token)
                     active = code == 200
                 except (OSError, TimeoutError, ValueError):
                     pass
             if active:
                 try:
                     code, _ = call(watcher + "/heartbeat",
-                                   {"session": session, "primary_ok": query(primary).get("status") == "healthy"},
+                                   {"session": session, "primary_ok": primary_available()},
                                    bearer=token)
                     if code == 200:
                         beat = time.time()
@@ -154,7 +191,7 @@ def run():
             for name, track in tracks.items():
                 sample = samples.get(name)
                 for alert, number, phase, good in track.evaluate(now, sample, begin):
-                    publish(now, name, track, alert, number, phase, good)
+                    publish(now, name, track, alert, number, phase, good, sample, transition=True)
                     event({"event": "transition", "target": name, "alert": alert, "id": number,
                            "status": phase, "good_samples": good, "last_sample": track.last,
                            "first_bad": track.first_bad})
@@ -164,6 +201,7 @@ def run():
                     for alert, number in track.open.items():
                         publish(now, name, track, alert, number, "firing", 0)
             if outbox:
+                preserve()
                 try:
                     code, _ = call(alertmanager, list(outbox.values()))
                     if code == 200:

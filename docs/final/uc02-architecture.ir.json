@@ -439,6 +439,32 @@
       "provenance": {
         "path": "lab/monitoring/fixture.py"
       }
+    },
+    {
+      "id": "gmail-smtp",
+      "label": "Gmail SMTP :587 / STARTTLS",
+      "kind": "external",
+      "properties": {
+        "environment": "External shared Gmail dependency",
+        "trust_boundary": "External shared Gmail dependency",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "lab/monitoring/alertmanager.email.yml"
+      }
+    },
+    {
+      "id": "operator-inbox",
+      "label": "Administrator Gmail inbox",
+      "kind": "external",
+      "properties": {
+        "environment": "Administrator",
+        "trust_boundary": "Administrator",
+        "evidence_status": "SOURCE_VERIFIED"
+      },
+      "provenance": {
+        "path": "docs/final/uc02-email-credentials.md"
+      }
     }
   ],
   "edges": [
@@ -827,6 +853,36 @@
       "source": "watch",
       "target": "secondary",
       "label": "TTL and delivery-loss receipts",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "am-gmail-smtp",
+      "source": "am",
+      "target": "gmail-smtp",
+      "label": "STARTTLS / Alertmanager credential",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "watch-gmail-smtp",
+      "source": "watch",
+      "target": "gmail-smtp",
+      "label": "STARTTLS / Watcher credential",
+      "kind": "sync",
+      "properties": {
+        "boundary_crossing": true
+      }
+    },
+    {
+      "id": "gmail-smtp-operator-inbox",
+      "source": "gmail-smtp",
+      "target": "operator-inbox",
+      "label": "Recipient mailbox delivery",
       "kind": "sync",
       "properties": {
         "boundary_crossing": true
