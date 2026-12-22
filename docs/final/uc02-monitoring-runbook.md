@@ -54,11 +54,11 @@ python -u lab/monitoring/acceptance_email.py --runtime $runtime --output D:/Code
 & ./lab/monitoring/session.ps1 -Action Stop -Runtime $runtime
 ```
 
-Các subject demo bắt đầu bằng `[UC02 LAB]`. Đối chiếu FIRING/RESOLVED của từng Incident ID với receipt trong Primary Inbox, hoặc với `/mail-audit?session=<id>` trên Watcher. Short demo có thể chọn một kịch bản B02 trong phần bên dưới khi session đã bật email. Email RESOLVED đến sau bốn mẫu tốt được xác minh. Duy trì một lỗi quan sát trong cửa sổ demo để kiểm tra deduplication. Khi dừng evaluator và Alertmanager trong test E06, Watcher vẫn xử lý heartbeat và gửi qua Gmail khi đường phụ hoạt động.
+Các subject demo bắt đầu bằng `[UC02 LAB]`. Đối chiếu FIRING/RESOLVED của từng Incident ID với receipt trong Primary Inbox, hoặc với `/mail-audit?session=<id>` trên Watcher. Short demo có thể chọn một kịch bản B02 trong phần bên dưới khi session đã bật email. Email RESOLVED đến sau bốn mẫu tốt được xác minh. Duy trì một lỗi quan sát trong cửa sổ demo để kiểm tra deduplication. E06 chạy hai phép thử riêng. Dừng Alertmanager trong khi evaluator vẫn gửi heartbeat để kiểm tra PRIMARY_DELIVERY_LOSS. Dừng cả hai để kiểm tra MONITOR_LOSS. Chờ Watcher ghi SMTP 250 khi kênh chính còn ngừng. Sau khi khôi phục, chờ bốn heartbeat hợp lệ rồi đối chiếu thư RESOLVED với cùng Incident ID.
 
 Nếu Inbox hiện rỗng, truy vấn `/receipts?session=<id>` với ID của lượt demo và kiểm tra `/audit?session=<id>` nếu cần. Phiên Production hoặc phiên mới có thể có 0 receipt dù demo lab đã giao nhận trước đó. Email mang trạng thái SMTP được chấp nhận có thể vẫn phải tìm trong Gmail Spam hoặc All Mail. Mã SMTP 535 yêu cầu kiểm tra tài khoản gửi và App Password tương ứng. STARTTLS lỗi cần kiểm tra DNS, TCP 587 và hostname certificate. Nếu watcher mất kết nối do Gmail đổi IP, áp dụng hướng dẫn làm mới danh sách IP trong tài liệu credential.
 
-Có thể bật phiên Production bằng cách đổi `-Mode lab` thành `-Mode production` sau khi đã dừng phiên lab. Production chỉ được giám sát qua endpoint read-only. Chờ ảnh chụp hoặc xác nhận nhận thư từ người nhận trước khi báo PASS giao nhận end-to-end.
+Có thể bật phiên Production bằng cách đổi `-Mode lab` thành `-Mode production` sau khi đã dừng phiên lab. Production chỉ được giám sát qua endpoint read-only. Trong Gmail, tìm theo subject và Incident ID. Ghi số thư từng trạng thái và thời điểm nhận kèm múi giờ. Cặp FIRING/RESOLVED của mỗi incident phải khớp với log SMTP và Inbox UC02. Báo PASS giao nhận end-to-end sau khi người nhận xác nhận.
 
 ## Demo trực tiếp
 

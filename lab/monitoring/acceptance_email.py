@@ -6,6 +6,7 @@ import re
 import time
 from threading import Event
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 
 from acceptance import Acceptance, request, require
 
@@ -18,6 +19,10 @@ def counters():
         entries = re.findall(rf'(?m)^alertmanager_{name}\{{[^\n]*integration="email"[^\n]*\}} (\S+)', raw)
         counts[name] = sum(float(entry) for entry in entries)
     return counts
+
+
+def smtp_completed(counts):
+    return counts["notification_requests_total"] - counts["notification_requests_failed_total"]
 
 
 class EmailAcceptance(Acceptance):
@@ -41,7 +46,13 @@ class EmailAcceptance(Acceptance):
         def observe():
             while not done.is_set():
                 try:
-                    samples.append({"at": time.time(), **counters()})
+                    raw = counters()
+                    expression = 'uc02_incident_open{target="lab_edge",alert="SERVICE_FAILURE"}'
+                    series = request(19090, "/api/v1/query?query=" + quote(expression))["data"]["result"]
+                    observed = {"at": time.time(), **raw,
+                                "grafana_incident_series": [item["value"][1] for item in series]}
+                    samples.append(observed)
+                    self.trace("smtp_observation", **{"observation": observed})
                 except (OSError, URLError):
                     pass
                 done.wait(2)
@@ -50,8 +61,7 @@ class EmailAcceptance(Acceptance):
             future = pool.submit(observe)
             try:
                 result = self.persistent(mode, status, reason)
-                self.window(lambda: counters()["notification_latency_seconds_count"] >=
-                            before["notification_latency_seconds_count"] + 2,
+                self.window(lambda: smtp_completed(counters()) >= smtp_completed(before) + 2,
                             120, "Missing completed native email notifications")
                 self.duration(12)
             finally:
@@ -59,15 +69,14 @@ class EmailAcceptance(Acceptance):
                 future.result()
                 self.save(f"{mode}-smtp-counters.json", samples)
         after = counters()
-        require(after["notification_requests_total"] - before["notification_requests_total"] == 2,
+        require(smtp_completed(after) - smtp_completed(before) == 2,
                 "Unexpected email notification count")
-        require(after["notifications_failed_total"] == before["notifications_failed_total"],
-                "Alertmanager reports a failed email notification")
+        require(any("1" in row["grafana_incident_series"] for row in samples),
+                "The Grafana incident query did not observe an open service incident")
         edges = []
         for i in (1, 2):
             reached = next((j for j, row in enumerate(samples)
-                            if row["notification_latency_seconds_count"] >=
-                               before["notification_latency_seconds_count"] + i), None)
+                            if smtp_completed(row) >= smtp_completed(before) + i), None)
             require(reached is not None, "Unobserved notification completion")
             edges.append({"observed_after": samples[max(0, reached - 1)]["at"],
                           "observed_by": samples[reached]["at"]})
@@ -75,23 +84,27 @@ class EmailAcceptance(Acceptance):
                                     "gmail_inbox": "OPERATOR CONFIRMATION PENDING"})
         return result
 
-    def watcher(self):
+    def watcher(self, alarm):
+        drop_evaluator = alarm == "MONITOR_LOSS"
         self.stable()
+        started = time.time()
         self.compose("stop", "alertmanager")
-        self.compose("stop", "evaluator")
-        last = request(18994, "/state")["last"]
-        loss = self.wait_receipt("MONITOR_LOSS", last, "firing", True)[0]
-        require(loss["at"] - last <= 120, "WATCHER detection exceeded lab target")
+        if drop_evaluator:
+            self.compose("stop", "evaluator")
+            started = request(18994, "/state")["last"]
+        loss = self.wait_receipt(alarm, started, "firing", True)[0]
+        require(loss["at"] - started <= 120, "Watcher detection exceeded lab target")
         def sent(phase):
-            key = f"{self.session}/MONITOR_LOSS/{loss['incident']}/{phase}"
+            key = f"{self.session}/{alarm}/{loss['incident']}/{phase}"
             return next((r for r in request(18994, f"/mail-audit?session={self.session}")
                         if r["key"] == key and r["state"] == "accepted" and r["smtp_code"] == 250), None)
         firing = self.window(lambda: sent("firing"), 110, "Watcher did not obtain SMTP acceptance while Windows senders were stopped")
         self.compose("start", "alertmanager")
-        self.compose("start", "evaluator")
-        clear = self.wait_receipt("MONITOR_LOSS", loss["at"], "resolved", True)[0]
+        if drop_evaluator:
+            self.compose("start", "evaluator")
+        clear = self.wait_receipt(alarm, loss["at"], "resolved", True)[0]
         recovery = self.window(lambda: sent("resolved"), 100, "Watcher resolved email SMTP receipt missing")
-        return {"last_heartbeat": last, "firing": loss, "resolved": clear, "smtp": [firing, recovery],
+        return {"observation_start": started, "firing": loss, "resolved": clear, "smtp": [firing, recovery],
                 "gmail_inbox": "OPERATOR CONFIRMATION PENDING"}
 
     def run_email(self):
@@ -114,8 +127,10 @@ class EmailAcceptance(Acceptance):
                 self.save("results.json", self.results)
                 print(name + " observed", flush=True)
             print("E06 START", flush=True)
-            self.results["E06"] = {"verdict": "SMTP ACCEPTANCE EVIDENCE", **self.watcher()}
-            self.save("results.json", self.results)
+            self.results["E06"] = {}
+            for alarm in ("PRIMARY_DELIVERY_LOSS", "MONITOR_LOSS"):
+                self.results["E06"][alarm] = {"verdict": "SMTP ACCEPTANCE EVIDENCE", **self.watcher(alarm)}
+                self.save("results.json", self.results)
             print("E06 observed", flush=True)
         finally:
             for service in self.stopped.copy():

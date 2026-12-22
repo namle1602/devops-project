@@ -3,7 +3,8 @@
   "metadata": {
     "title": "DevOps As-Is — Foundation · UC01 · UC02",
     "reference": "v45",
-    "note": "UC02 production probe and B01–B04 acceptance evidence are recorded separately. Watcher and secondary inbox share vm-jenkins."
+    "note": "UC02 production probe and B01–B04 acceptance evidence are recorded separately. Watcher and secondary inbox share vm-jenkins.",
+    "b5_validation": "Both paths submitted to Gmail from the lab. Recipient-side observations are tracked separately."
   },
   "nodes": [
     {
@@ -364,7 +365,9 @@
         "environment": "Windows / Compose UC02",
         "trust_boundary": "Windows / Compose UC02",
         "layer": "Windows / Compose UC02",
-        "evidence_status": "RUNTIME_VERIFIED"
+        "evidence_status": "RUNTIME_VERIFIED",
+        "b5_transport_verification": "SMTP accepted in the isolated UC02 lab",
+        "b5_evidence": "UC02-B5/GMAIL-LAB-01 submission evidence"
       },
       "provenance": {
         "path": "lab/monitoring/alertmanager.yml"
@@ -392,7 +395,9 @@
         "environment": "vm-jenkins / UC02 isolated service",
         "trust_boundary": "vm-jenkins / UC02 isolated service",
         "layer": "vm-jenkins / UC02 isolated service",
-        "evidence_status": "RUNTIME_VERIFIED"
+        "evidence_status": "RUNTIME_VERIFIED",
+        "b5_transport_verification": "SMTP accepted in the isolated UC02 lab",
+        "b5_evidence": "UC02-B5/GMAIL-LAB-01 submission evidence"
       },
       "provenance": {
         "path": "lab/monitoring/uc02-watcher.service"
@@ -447,7 +452,9 @@
       "properties": {
         "environment": "External shared Gmail dependency",
         "trust_boundary": "External shared Gmail dependency",
-        "evidence_status": "SOURCE_VERIFIED"
+        "evidence_status": "SOURCE_VERIFIED",
+        "b5_transport_verification": "SMTP accepted in the isolated UC02 lab",
+        "b5_evidence": "UC02-B5/GMAIL-LAB-01 submission evidence"
       },
       "provenance": {
         "path": "lab/monitoring/alertmanager.email.yml"

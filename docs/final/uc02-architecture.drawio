@@ -367,7 +367,7 @@
             <mxGeometry x="385" y="172" width="220" height="68" as="geometry" />
           </mxCell>
         </object>
-        <object id="am" label="&lt;b&gt;Alertmanager&lt;/b&gt;&lt;br&gt;Grouped Inbox and SMTP delivery" data-model-id="am" data-source="lab/monitoring/alertmanager.email.yml" data-trust-boundary="Windows / Compose UC02">
+        <object id="am" label="&lt;b&gt;Alertmanager&lt;/b&gt;&lt;br&gt;Grouped Inbox and SMTP delivery" data-model-id="am" data-source="lab/monitoring/alertmanager.email.yml" data-trust-boundary="Windows / Compose UC02" data-b5-transport="Gmail SMTP accepted in isolated UC02 lab">
           <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#647e9a;fillColor=#edf1f8;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-0">
             <mxGeometry x="742" y="172" width="220" height="68" as="geometry" />
           </mxCell>
@@ -387,7 +387,7 @@
             <mxGeometry x="742" y="306" width="220" height="68" as="geometry" />
           </mxCell>
         </object>
-        <object id="watch" label="&lt;b&gt;Independent Watcher&lt;/b&gt;&lt;br&gt;Heartbeat and SMTP spool" data-model-id="watch" data-source="tools/final/watcher_email.py" data-trust-boundary="vm-jenkins / UC02 isolated service">
+        <object id="watch" label="&lt;b&gt;Independent Watcher&lt;/b&gt;&lt;br&gt;Heartbeat and SMTP spool" data-model-id="watch" data-source="tools/final/watcher_email.py" data-trust-boundary="vm-jenkins / UC02 isolated service" data-b5-transport="Gmail SMTP accepted in isolated UC02 lab">
           <mxCell style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#a86b76;fillColor=#faebed;fontColor=#142e45;fontSize=14;spacing=7;" vertex="1" parent="zone-1">
             <mxGeometry x="75" y="172" width="260" height="68" as="geometry" />
           </mxCell>
@@ -412,10 +412,10 @@
             <mxGeometry x="742" y="52" width="220" height="68" as="geometry" />
           </mxCell>
         </object>
-        <mxCell id="foot" value="The watcher and Secondary Inbox share vm-jenkins. Both SMTP routes depend on Gmail. SMTP acceptance and arrival in the inbox are tracked separately." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="foot" value="Gmail accepted submissions from both lab paths. The watcher and Secondary Inbox share vm-jenkins; inbox arrival is verified separately." style="text;html=1;align=left;verticalAlign=middle;fontColor=#264258;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="32" y="766" width="1920" height="29" as="geometry" />
         </mxCell>
-        <object id="gmail-smtp" label="&lt;b&gt;Gmail SMTP&lt;/b&gt;&lt;br&gt;Port 587 · verified STARTTLS" data-model-id="gmail-smtp" data-source="lab/monitoring/alertmanager.email.yml" data-trust-boundary="Gmail provider">
+        <object id="gmail-smtp" label="&lt;b&gt;Gmail SMTP&lt;/b&gt;&lt;br&gt;Port 587 · verified STARTTLS" data-model-id="gmail-smtp" data-source="lab/monitoring/alertmanager.email.yml" data-trust-boundary="Gmail provider" data-b5-transport="Gmail SMTP accepted in isolated UC02 lab">
           <mxCell vertex="1" parent="zone-mail" style="rounded=1;arcSize=11;whiteSpace=wrap;html=1;strokeColor=#ac773b;fillColor=#fff1db;fontColor=#142e45;fontSize=14;spacing=7;">
             <mxGeometry x="51" y="172" width="280" height="68" as="geometry" />
           </mxCell>
