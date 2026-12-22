@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from tools.final.monitoring_delivery import Watcher
 from tools.final.monitoring_http import Ledger
-from tools.final.monitoring_state import Track, evaluator_metrics, mail_event
+from tools.final.monitoring_state import Track, evaluator_metrics, mail_event, primary_mail_state
 from tools.final.watcher_email import WatcherMail, message, submit
 from tools.final.semantic_probe import measure, validate_info
 
@@ -91,6 +91,19 @@ class MonitorTests(unittest.TestCase):
                 self.assertEqual(watcher.route("/end", request)[0], 200)
             watcher.tick(120)
             self.assertEqual(watcher.ledger.mail_rows("lab-smtp"), [])
+
+    def test_detect_failed_smtp_until_a_successful_attempt(self):
+        def state(total, errors, previous):
+            raw = (f'alertmanager_notification_requests_total{{integration="email"}} {total}\n'
+                   f'alertmanager_notification_requests_failed_total{{integration="email"}} {errors}\n')
+            return primary_mail_state(raw, previous)
+
+        failed = state(1, 1, {"completed": 0, "failed": 0, "healthy": True})
+        self.assertFalse(failed["healthy"])
+        self.assertFalse(state(1, 1, failed)["healthy"])
+        restarted = state(0, 0, failed)
+        self.assertFalse(restarted["healthy"])
+        self.assertTrue(state(1, 0, restarted)["healthy"])
 
     def test_single_failure_never_fires(self):
         track = Track()

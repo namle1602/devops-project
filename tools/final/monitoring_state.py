@@ -2,8 +2,10 @@
 import json
 import os
 from pathlib import Path
+import re
 from threading import Thread
 import time
+from urllib.request import urlopen
 
 from tools.final.monitoring_http import call, iso, secret, serve
 
@@ -88,6 +90,29 @@ def mail_event(original, phase, sample, now):
     }
 
 
+EMAIL_REQUEST = re.compile(
+    r'(?m)^alertmanager_notification_requests(_failed)?_total\{[^\n]*integration="email"[^\n]*\} (\d+(?:\.0+)?)$'
+)
+
+
+def primary_mail_state(raw, previous):
+    """Use completed SMTP attempts. Idle periods and counter resets prove no recovery."""
+    values = {bool(failed): int(float(value)) for failed, value in EMAIL_REQUEST.findall(raw)}
+    if False not in values or True not in values or values[True] > values[False]:
+        raise ValueError("invalid email request counters")
+    completed, failed = values[False], values[True]
+    successful = completed - failed
+    if completed < previous["completed"] or failed < previous["failed"]:
+        return {"completed": completed, "failed": failed, "healthy": previous["healthy"]}
+    if successful > previous["completed"] - previous["failed"]:
+        healthy = True
+    elif failed > previous["failed"]:
+        healthy = False
+    else:
+        healthy = previous["healthy"]
+    return {"completed": completed, "failed": failed, "healthy": healthy}
+
+
 def run():
     root = Path(os.environ["UC02_DATA"])
     session = os.environ["UC02_SESSION"]
@@ -104,12 +129,14 @@ def run():
     saved = root / f"{session}-state.json"
     trace = root / f"{session}-trace.jsonl"
     outbox = {}
+    primary_mail = {"completed": 0, "failed": 0, "healthy": True}
     if saved.exists():
         state = json.loads(saved.read_text())
         for name, data in state["tracks"].items():
             if name in tracks:
                 tracks[name].__dict__.update(data)
         outbox.update(state["outbox"])
+        primary_mail = state.get("primary_mail", primary_mail)
 
     def event(data):
         with trace.open("a", encoding="utf-8") as stream:
@@ -117,7 +144,8 @@ def run():
 
     def preserve():
         scratch = saved.with_suffix(".tmp")
-        scratch.write_text(json.dumps({"tracks": {k: vars(v) for k, v in tracks.items()}, "outbox": outbox}))
+        scratch.write_text(json.dumps({"tracks": {k: vars(v) for k, v in tracks.items()},
+                                       "outbox": outbox, "primary_mail": primary_mail}))
         scratch.replace(saved)
 
     def query(url):
@@ -142,13 +170,22 @@ def run():
             outbox[f"{key}/mail/{phase}"] = mail_event(outbox[key], phase, sample, now)
 
     def primary_available():
+        nonlocal primary_mail
         if query(primary).get("status") != "healthy":
             return False
         if not email_enabled:
             return True
         try:
             status, _ = call("http://alertmanager:9093/-/ready")
-            return status == 200
+            if status != 200:
+                return False
+            # Alertmanager's default /metrics body can exceed the JSON helper's cap.
+            with urlopen("http://alertmanager:9093/metrics", timeout=2) as response:
+                raw = response.read(262145)
+            if len(raw) > 262144:
+                return False
+            primary_mail = primary_mail_state(raw.decode(), primary_mail)
+            return primary_mail["healthy"]
         except (OSError, TimeoutError, ValueError):
             return False
 
