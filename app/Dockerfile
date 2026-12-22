@@ -8,7 +8,7 @@ RUN /usr/bin/python -m pip install --no-cache-dir --only-binary=:all: \
 FROM cgr.dev/chainguard/python@sha256:49893241d7999e25ad1da6c09e3378287ac9a54a0c0a22d306f14a95e3671cdf
 WORKDIR /app
 COPY --from=dependencies /opt/app-deps /opt/app-deps
-COPY app.py .
+COPY --chmod=0444 app.py /app/app.py
 ARG COMMIT_SHA=local
 ENV COMMIT_SHA=${COMMIT_SHA} PYTHONPATH=/opt/app-deps PYTHONDONTWRITEBYTECODE=1
 USER 65532:65532

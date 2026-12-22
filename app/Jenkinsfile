@@ -38,6 +38,8 @@ pipeline {
                     test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
                     podman --cgroup-manager=cgroupfs build --no-cache \
                         --build-arg COMMIT_SHA="$SOURCE_COMMIT" -t "$CANDIDATE_IMAGE" app
+                    podman --cgroup-manager=cgroupfs run --rm --network=none \
+                        --entrypoint /usr/bin/python "$CANDIDATE_IMAGE" -m gunicorn --check-config app:app
                     podman --cgroup-manager=cgroupfs save --format oci-archive \
                         -o logs/uc01/image.tar "$CANDIDATE_IMAGE"
                 '''
