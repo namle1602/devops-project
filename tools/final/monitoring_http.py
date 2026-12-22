@@ -16,7 +16,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def call(url, data=None, *, bearer=None, timeout=2.4):
+def call(url, data=None, *, bearer=None, timeout=2.4, max_bytes=32768):
     headers = {"Accept": "application/json", "User-Agent": "uc02-monitor/1"}
     if bearer:
         headers["Authorization"] = "Bearer " + bearer
@@ -30,8 +30,8 @@ def call(url, data=None, *, bearer=None, timeout=2.4):
     except HTTPError as error:
         response = error
     with response:
-        payload = response.read(32769)
-        if len(payload) > 32768:
+        payload = response.read(max_bytes + 1)
+        if len(payload) > max_bytes:
             raise ValueError("response_too_large")
         return response.status, payload
 

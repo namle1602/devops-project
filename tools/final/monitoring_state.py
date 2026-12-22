@@ -5,7 +5,6 @@ from pathlib import Path
 import re
 from threading import Thread
 import time
-from urllib.request import urlopen
 
 from tools.final.monitoring_http import call, iso, secret, serve
 
@@ -179,10 +178,8 @@ def run():
             status, _ = call("http://alertmanager:9093/-/ready")
             if status != 200:
                 return False
-            # Alertmanager's default /metrics body can exceed the JSON helper's cap.
-            with urlopen("http://alertmanager:9093/metrics", timeout=2) as response:
-                raw = response.read(262145)
-            if len(raw) > 262144:
+            status, raw = call("http://alertmanager:9093/metrics", max_bytes=262144)
+            if status != 200:
                 return False
             primary_mail = primary_mail_state(raw.decode(), primary_mail)
             return primary_mail["healthy"]
